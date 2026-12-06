@@ -18,6 +18,19 @@ server for the Raspberry Pi Zero W camera.
 The Pi 4 does not receive image data directly through the API.
 It reads photographs from its locally synchronized directory.
 
+## What the detector searches
+
+The detector reads only the burst photos `01.jpg` to `06.jpg`. Saved photos are
+already upright. Each one is cropped to the area visible in the camera's live
+preview, and YOLO and AIY both use that crop. The camera's motion ROI is not
+used for detection.
+
+`POST /detect` accepts `folder`, `photo_base`, `confidence`,
+`identify_species`, `timeout`, `rotation` (0, 90, 180 or 270; default 90) and
+`preview_crop` (`[x, y, width, height]` fractions of the unrotated sensor frame;
+default is the IMX708 preview area). An `roi` field from an older camera version
+is ignored.
+
 ## Hardware
 
 - Raspberry Pi 4
@@ -30,6 +43,8 @@ It reads photographs from its locally synchronized directory.
 |------|---------|
 | server/bird_detector_server.py | Authenticated HTTP detection API |
 | detect_and_identify.py | YOLO bird detection and AIY species identification |
+| identify.py | AIY species identification of one cropped photo |
+| preview_geometry.py | Finds the live preview's view within saved photos |
 | batch_yolo.py | Batch detection utility |
 | test_bird.py | Detection testing utility |
 | models/yolov4-tiny.cfg | YOLO model configuration |
@@ -138,5 +153,15 @@ The live Pi 4 installation currently resides at:
 
     /home/pi/bird-detector
 
-This repository directory is a source-code backup and does not
-automatically deploy changes to the running Pi 4.
+On the current installation, `detect_and_identify.py` and
+`server/bird_detector_server.py` in `/home/pi/bird-detector` are symlinks into
+a clone at `/home/pi/cat-cam`. `identify.py` and `preview_geometry.py` are loaded
+from that clone. `identify.py` runs with `/home/pi/bird-classifier/venv`.
+
+### Deploying changes
+
+Changes are not deployed automatically. To deploy:
+
+    cd /home/pi/cat-cam
+    git pull --ff-only
+    sudo systemctl restart catcam-local-ai.service

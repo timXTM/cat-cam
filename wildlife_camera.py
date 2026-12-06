@@ -480,12 +480,12 @@ class CatCamHandler(BaseHTTPRequestHandler):
                     if jpeg is None:
                         time.sleep(0.1)
                         continue
-                    self.wfile.write(b"--FRAME\\r\\n")
+                    self.wfile.write(b"--FRAME\r\n")
                     self.send_header("Content-Type", "image/jpeg")
                     self.send_header("Content-Length", str(len(jpeg)))
                     self.end_headers()
                     self.wfile.write(jpeg)
-                    self.wfile.write(b"\\r\\n")
+                    self.wfile.write(b"\r\n")
                     self.wfile.flush()
                     time.sleep(catcam_advanced.get("preview_interval"))
             except (BrokenPipeError, ConnectionResetError):
@@ -772,7 +772,10 @@ def start_web_server():
 
 
 def update_web_frame(rgb_frame):
-    """Encode the 640x480 RGB888 main stream only while a viewer is connected."""
+    """Encode the 640x480 RGB888 main stream only while a viewer is connected.
+
+    Picamera2's "RGB888" arrays are ordered blue, green, red.
+    """
     global latest_web_frame, last_web_encode_time
 
     with active_web_viewers_lock:
@@ -786,7 +789,8 @@ def update_web_frame(rgb_frame):
     last_web_encode_time = now
 
     try:
-        image = Image.fromarray(rgb_frame.astype(np.uint8), "RGB")
+        rgb = np.ascontiguousarray(rgb_frame[:, :, 2::-1], dtype=np.uint8)
+        image = Image.fromarray(rgb, "RGB")
         rotation = catcam_advanced.output_rotation()
         if rotation:
             image = image.transpose({
@@ -1090,6 +1094,25 @@ set_focus_controls(AUTOFOCUS, FOCUS_POSITION)
 print("Allowing exposure to settle...", flush=True)
 time.sleep(3)
 
+def read_preview_crop():
+    """Return the area of a full photo seen by the preview/motion stream.
+
+    The result is (x, y, width, height) as fractions of the unrotated sensor
+    frame, or None if the camera does not report it.
+    """
+    try:
+        x, y, width, height = picam2.capture_metadata()["ScalerCrop"]
+        full_width, full_height = picam2.camera_properties["PixelArraySize"]
+        return (x / full_width, y / full_height,
+                width / full_width, height / full_height)
+    except Exception as exc:
+        print(f"Preview crop unavailable: {exc}", flush=True)
+        return None
+
+
+PREVIEW_CROP = read_preview_crop()
+print(f"Preview crop within full photo: {PREVIEW_CROP}", flush=True)
+
 previous = None
 last_trigger = 0
 last_motion_log_time = 0.0
@@ -1200,11 +1223,12 @@ def bird_detection_worker():
                 print(f'Analyzing event {event_id}: {event_dir}', flush=True)
                 if engine == 'local_ai':
                     try:
-                        # Use the same adjustable ROI as motion detection.
-                        with settings_lock:
-                            detection_roi = (ROI_X1, ROI_Y1, ROI_X2, ROI_Y2)
+                        # The detector searches the whole preview view; the
+                        # ROI only decides when motion triggers a capture.
                         result = catcam_local_ai.detect(
-                            event_dir, catcam_advanced.get(), detection_roi)
+                            event_dir, catcam_advanced.get(),
+                            rotation=catcam_advanced.output_rotation(),
+                            preview_crop=PREVIEW_CROP)
                         outcome = result['classification']
                         photo_name = result.get('photo')
                         first_bird_photo = int(Path(photo_name).stem) if photo_name else None

@@ -49,7 +49,7 @@ If the preview is frozen or the header says **Offline**, see [Troubleshooting](t
 
 ## Make the motion area fit your feeder
 
-The dashed green box on the live preview is the **region of interest (ROI)**. CatCam only reacts to movement inside it.
+The dashed green box on the live preview is the **region of interest (ROI)**. CatCam only reacts to movement inside it. It does not limit where Local AI looks for birds: that is the whole preview view.
 
 1. Drag the box to the feeder.
 2. Drag the round handle in the bottom-right corner to resize it.

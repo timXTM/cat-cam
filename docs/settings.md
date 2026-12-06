@@ -111,6 +111,8 @@ Choose how new bursts are classified.
 
 Runs detection on a separate Raspberry Pi 4 on your network. Local AI requests do not count against the Google Vision limit.
 
+Local AI looks for birds in everything visible in the live preview. The motion area (ROI) on the Dashboard only decides when movement starts a burst. A bird anywhere in the preview view counts, even away from the feeder.
+
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **Pi 4 IP address** | `192.168.1.75` | Must be a valid IP address. |

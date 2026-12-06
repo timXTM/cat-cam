@@ -8,15 +8,18 @@ import cv2
 import numpy as np
 from PIL import Image
 
+# This file is run through a symlink on the Pi 4; find its repository neighbours.
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from preview_geometry import DEFAULT_PREVIEW_CROP, DEFAULT_ROTATION, preview_box
+
 BASE = Path("/mnt/494USB/CatCam Wildlife")
 YOLO_MODELS = Path.home() / "bird-detector" / "models"
 AIY_MODEL = "/mnt/494USB/bird-models/aiy_birds_v1.tflite"
 AIY_LABELS = "/mnt/494USB/bird-models/bird-labels.txt"
 
-# CatCam's previously recorded ROI on its 320x240 preview.
-ROI = (57, 57, 254, 160)
-
-def analyze_burst(folder, photo_base=None, confidence=0.25, roi=None, identify_species=True):
+def analyze_burst(folder, photo_base=None, confidence=0.25, identify_species=True,
+                  rotation=DEFAULT_ROTATION, preview_crop=DEFAULT_PREVIEW_CROP):
     base = Path(photo_base) if photo_base is not None else BASE
     directory = base / folder
 
@@ -41,20 +44,16 @@ def analyze_burst(folder, photo_base=None, confidence=0.25, roi=None, identify_s
     start = time.time()
     photos_checked = 0
 
-    for photo in sorted(directory.glob("*.jpg")):
+    # Only the six burst photos: Syncthing may briefly expose temporary JPEGs.
+    for photo in (directory / f"{n:02d}.jpg" for n in range(1, 7)):
+        if not photo.is_file():
+            continue
         photos_checked += 1
 
-        with Image.open(photo) as original:
-            image = original.transpose(Image.Transpose.ROTATE_270)
-            w, h = image.size
-            x1, y1, x2, y2 = roi if roi is not None else ROI
-
-            crop = image.crop((
-                round(x1 * w / 320),
-                round(y1 * h / 240),
-                round(x2 * w / 320),
-                round(y2 * h / 240),
-            )).convert("RGB")
+        # Saved photos are already upright, so crop them directly.
+        with Image.open(photo) as image:
+            box = preview_box(image.size, rotation, preview_crop)
+            crop = image.crop(box).convert("RGB")
 
             frame = cv2.cvtColor(
                 np.asarray(crop),
@@ -95,8 +94,9 @@ def analyze_burst(folder, photo_base=None, confidence=0.25, roi=None, identify_s
         completed = subprocess.run(
             [
                 str(Path.home() / "bird-classifier/venv/bin/python"),
-                str(Path.home() / "bird-classifier/identify.py"),
+                str(HERE / "identify.py"),
                 str(photo),
+                *(str(value) for value in box),
             ],
             capture_output=True,
             text=True,

@@ -10,7 +10,7 @@ class LocalAIError(RuntimeError):
     pass
 
 
-def detect(event_dir, settings, roi):
+def detect(event_dir, settings, rotation, preview_crop=None):
     """Request one synchronized burst; failure is not a negative detection."""
     token = TOKEN_FILE.read_text(encoding='utf-8').strip()
     if len(token) < 32:
@@ -22,10 +22,12 @@ def detect(event_dir, settings, roi):
         'photo_base': settings['local_ai_photo_root'],
         'folder': relative,
         'confidence': settings['local_ai_confidence'],
-        'roi': list(roi),
         'timeout': settings['local_ai_timeout'],
         'identify_species': settings['local_ai_species_enabled'],
+        'rotation': rotation,
     }
+    if preview_crop is not None:
+        payload['preview_crop'] = list(preview_crop)
     url = 'http://{}:{}/detect'.format(settings['local_ai_host'], settings['local_ai_port'])
     try:
         response = requests.post(url, json=payload,

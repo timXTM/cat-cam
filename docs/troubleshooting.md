@@ -84,7 +84,8 @@ Make one change at a time and watch **Recent activity** for a day.
 4. **Local AI is unreachable.** Confirm the Pi 4 is powered on, the IP address and port are correct, and the photo folder path exists on the Pi 4.
 5. **The first photo is empty.** Change **First photo checked by Google Vision** to a photo number where the bird is more visible. CatCam checks that photo first, then wraps through the others.
 6. **The bird is too small or blurry.** Move the camera closer, improve focus, or clean the lens.
-7. **Classification is still running.** Large bursts can take a while. Check again in a few minutes.
+7. **The bird is outside the preview view.** Local AI checks only what the live preview shows, which is less than the saved photo. Re-aim the camera so the feeder is well inside the preview.
+8. **Classification is still running.** Large bursts can take a while. Check again in a few minutes.
 
 !!! warning "Local AI errors are not retried with Google Vision"
     If Local AI fails, CatCam marks the event as an error rather than silently spending Google Vision requests. Fix the Local AI service and the next burst will use it.

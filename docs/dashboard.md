@@ -68,6 +68,11 @@ The dashed green box on the preview is the **region of interest (ROI)**.
 
 Only movement inside the box can trigger a burst. A box that is too large catches trees, roads, and people. A box that is too small may miss birds at the edge of the feeder.
 
+The box controls **motion triggering only**. When Local AI checks a burst for birds, it looks at everything visible in the live preview, inside and outside the box.
+
+!!! note "Saved photos show a little more"
+    The live preview shows the central part of the camera's view. Saved photos include more around the edges. Local AI checks the part you can see in the preview.
+
 !!! tip "The ROI follows the camera, not the layout"
     The ROI is stored against the physical sensor. Switching between Portrait and Wide layout does not change which part of the scene is monitored.
 

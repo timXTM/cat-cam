@@ -4,7 +4,7 @@
 Authenticated endpoints:
  GET /health
  GET /check-folder?path=<URL-encoded directory>
- POST /detect {folder, photo_base, confidence, roi, timeout}
+ POST /detect {folder, photo_base, confidence, rotation, preview_crop, timeout}
 
 No Pi Zero W changes are required to test this server.
 """
@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 ROOT = Path.home() / 'bird-detector'
 sys.path.insert(0, str(ROOT))
 from detect_and_identify import analyze_burst
+from preview_geometry import DEFAULT_PREVIEW_CROP, DEFAULT_ROTATION, validate_geometry
 
 TOKEN_FILE = ROOT / 'server' / 'api_token'
 DEFAULT_PHOTO_BASE = Path('/mnt/494USB/CatCam Wildlife')
@@ -131,15 +132,12 @@ class Handler(BaseHTTPRequestHandler):
             confidence = data.get('confidence', 0.25)
             if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0.01 <= confidence <= 1:
                 raise ValueError('confidence must be between 0.01 and 1')
-            roi = data.get('roi', [57, 57, 254, 160])
-            if not isinstance(roi, list) or len(roi) != 4 or any(type(n) is not int for n in roi):
-                raise ValueError('roi must be four integer coordinates')
-            x1, y1, x2, y2 = roi
-            if not (0 <= x1 < x2 <= 320 and 0 <= y1 < y2 <= 240):
-                raise ValueError('roi is outside the 320x240 preview')
             identify_species = data.get('identify_species', True)
             if type(identify_species) is not bool:
                 raise ValueError('identify_species must be true or false')
+            rotation, preview_crop = validate_geometry(
+                data.get('rotation', DEFAULT_ROTATION),
+                data.get('preview_crop', DEFAULT_PREVIEW_CROP))
             timeout = data.get('timeout', 120)
             if type(timeout) is not int or not 10 <= timeout <= 300:
                 raise ValueError('timeout must be 10–300 seconds')
@@ -155,8 +153,9 @@ class Handler(BaseHTTPRequestHandler):
                 folder,
                 photo_base=str(base),
                 confidence=confidence,
-                roi=tuple(roi),
-                identify_species=identify_species
+                identify_species=identify_species,
+                rotation=rotation,
+                preview_crop=preview_crop
             )
             self.reply(200, result)
         except TimeoutError as exc:

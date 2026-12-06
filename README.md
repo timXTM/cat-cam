@@ -2,9 +2,9 @@
 
 [![Technical docs: DeepWiki](https://img.shields.io/badge/Technical_docs-DeepWiki-blue)](https://deepwiki.com/timXTM/cat-cam)
 
-**Documentation updated:** October 30, 2026 · **Code reviewed:** `timXTM/cat-cam`, `main`.
+**Documentation updated:** December 5, 2026 · **Code reviewed:** `timXTM/cat-cam`, `main`.
 
-CatCam is a self-hosted bird-feeder camera running on a Raspberry Pi Zero W. It watches a configurable region of interest (ROI), captures six high-resolution JPEGs per motion/manual trigger, classifies the burst, and serves a LAN dashboard, galleries, and bird-activity analytics. Optional Discord delivery sends bird-positive bursts. The system can use Google Cloud Vision or an authenticated local detector on a separate Raspberry Pi 4.
+CatCam is a self-hosted bird-feeder camera running on a Raspberry Pi Zero W. It watches a configurable region of interest (ROI) for motion, captures six high-resolution JPEGs per motion/manual trigger, classifies the burst, and serves a LAN dashboard, galleries, and bird-activity analytics. Optional Discord delivery sends bird-positive bursts. The system can use Google Cloud Vision or an authenticated local detector on a separate Raspberry Pi 4.
 
 > **Scope:** This repository contains the Pi Zero camera application, browser UI, and Pi 4 *client*. The Pi 4 AI server source code is included in [`pi-four/`](pi-four/). Large model weights, credentials, and the Syncthing deployment are not included. The addresses and paths below describe the current installation; they are not universal defaults.
 
@@ -35,6 +35,7 @@ CATCAM_URL=http://127.0.0.1:18080 .venv-docs/bin/python scripts/capture_docs_scr
 - Automatic camera-loop watchdog: if the camera pipeline stops producing frames, CatCam exits so systemd can restart it, and the dashboard reports a stalled camera instead of a stale motion value.
 - Six full-resolution photographs per burst, thumbnail cache, and date/time-organized archive.
 - Two detection engines: Google Cloud Vision and authenticated Pi 4 Local AI (YOLO bird detection with optional AIY Birds species identification).
+- Local AI searches everything visible in the live preview, so a bird that extends beyond the motion ROI can still be detected.
 - Photo-by-photo detection records, including checked photographs, first bird-positive photograph, species estimates, and confidence scores.
 - English common names displayed alongside scientific names for AIY species identifications.
 - Bird-positive bursts retained and optionally delivered to Discord with all six photographs.
@@ -58,7 +59,7 @@ CATCAM_URL=http://127.0.0.1:18080 .venv-docs/bin/python scripts/capture_docs_scr
 | Shared/synchronized storage | Makes Pi Zero captures accessible to Pi 4 detector | `/mnt/494USB/CatCam Wildlife` on Pi 4 |
 | LAN or trusted VPN browser | View Dashboard, Gallery, Bird Activity | `http://192.168.1.201:8080/` |
 
-The local-AI client sends a relative burst path, ROI, confidence threshold, and species-identification preference. It does **not** upload six JPEGs in the HTTP request. Photos must already be accessible to the Pi 4 through the configured synchronized storage. The Pi 4 server is deployed separately; its source code and setup notes are available in [`pi-four/README.md`](pi-four/README.md).
+The local-AI client sends a relative burst path, image rotation, preview area, confidence threshold, and species-identification preference. It does **not** upload six JPEGs in the HTTP request. Photos must already be accessible to the Pi 4 through the configured synchronized storage. The Pi 4 server is deployed separately; its source code and setup notes are available in [`pi-four/README.md`](pi-four/README.md).
 
 ## 3D-printed enclosure
 
@@ -76,6 +77,7 @@ The case is part of the physical build; its printable design files are not inclu
 | `wildlife_camera.py` | Camera acquisition, ROI motion, six-photo capture, background workers, web server, Discord |
 | `bird_detection.py` | Google Cloud Vision integration and bird-label detection |
 | `catcam_local_ai.py` | Authenticated Pi 4 detection client; no silent Vision fallback |
+| `pi-four/preview_geometry.py`, `pi-four/identify.py` | Locates the preview view within saved photos; AIY species identification |
 | `catcam_advanced.py` | Validation and persistence of advanced settings |
 | `catcam_stats.py` | SQLite schema, events, photo detections, Vision usage, species confirmation |
 | `catcam_activity.py` | Event-based bird analytics, inferred types, hierarchical filters |
@@ -97,6 +99,8 @@ The case is part of the physical build; its printable design files are not inclu
 | `requirements.txt` | Python dependency notes |
 | `test_catcam_activity.py` | Bird Activity analytics and identification tests |
 | `test_catcam_species.py` | Species catalog and manual confirmation tests |
+| `test_catcam_gallery.py`, `test_catcam_cleanup_override.py` | Gallery filtering/pagination and cleanup-protection tests |
+| `test_preview_geometry.py` | Detector crop geometry and input validation tests |
 | `install_catcam_bird_activity.py`, `install_catcam_bird_type_gallery.py` | Older installation/migration helpers, not the standard update path |
 
 ## Installation and operation on the Pi Zero
@@ -116,13 +120,15 @@ For an existing deployment, commit/push changes from the development machine, th
 cd /home/pi/catcam
 git status --short
 git pull --ff-only
-python3 -m py_compile wildlife_camera.py catcam_stats.py catcam_activity.py
+python3 -m py_compile wildlife_camera.py catcam_local_ai.py catcam_stats.py catcam_activity.py
 sudo systemctl restart catcam.service
 sudo systemctl status catcam.service --no-pager
 sudo journalctl -u catcam.service -n 100 --no-pager
 ```
 
 Alternatively, `./update.sh` fetches `origin/main`, rejects a dirty working tree, fast-forwards, compiles the main Python file, restarts, and attempts a rollback on failure. Read it before use: its rollback uses `git reset --hard` after first checking for local modifications.
+
+The Pi 4 is updated separately; see [`pi-four/README.md`](pi-four/README.md#deploying-changes). When the detection request format changes, update the Pi 4 first, then the Pi Zero.
 
 ## Storage and configuration
 
@@ -148,7 +154,7 @@ Advanced settings cover motion enablement, pixel difference, sampling/cooldown/b
 2. A trigger records an event and captures six high-resolution images.
 3. The detection worker uses the engine recorded for the event:
    - **Google Vision:** starts with the configured image number, wraps around the burst, and stops on the first bird-positive label result. Successful photo-level results are recorded. The hard-coded budget is **900 requests per calendar month** (`MONTHLY_API_LIMIT` in `catcam_stats.py`).
-   - **Local AI:** calls the authenticated Pi 4 endpoint with the synchronized burst path and ROI. A bird result may include the detected photo, AIY species estimate, and confidence. Errors are **not** silently retried through Google Vision.
+   - **Local AI:** calls the authenticated Pi 4 endpoint with the synchronized burst path. The Pi 4 searches everything visible in the live preview; the ROI only controls motion triggering. See [Preview view and saved photos](#preview-view-and-saved-photos). A bird result may include the detected photo, AIY species estimate, and confidence. Errors are **not** silently retried through Google Vision.
 4. Bird-positive bursts are preserved and optionally sent to Discord as all six originals. Non-bird bursts do not generate Discord bird notifications.
 5. A cleanup worker periodically deletes eligible fully classified non-bird bursts after the retention interval (default 24 hours; default check interval 15 minutes).
 6. A camera watchdog checks the last successful frame or still-capture timestamp. If the camera loop produces no frame for 180 seconds, CatCam exits with a failure so systemd's `Restart=on-failure` starts it again. This recovers from libcamera pipeline timeouts that would otherwise leave the process alive but the motion loop blocked forever. The dashboard uses `camera_live` and `camera_busy` from `GET /api/status` to show a stalled-camera message rather than a frozen ROI percentage.
@@ -161,6 +167,14 @@ python3 catcam_cleanup.py --dry-run
 ```
 
 The Discord file toggle is enabled with `touch /home/pi/.catcam-discord` and disabled with `rm -f /home/pi/.catcam-discord`; the advanced Discord setting and configured webhook must also permit delivery.
+
+### Preview view and saved photos
+
+Saved photos use the full 4608x2592 sensor frame. The 640x480 preview and 320x240 motion stream show only its centre (about 2304x1728 on the IMX708), so saved photos include more around the edges.
+
+At startup CatCam reads this area from the camera's `ScalerCrop` metadata and logs it as `Preview crop within full photo`. Each Local AI request sends it as `preview_crop` (`[x, y, width, height]`, as fractions of the unrotated sensor frame) with `rotation` (the clockwise rotation applied to saved photos). The Pi 4 crops the upright photo to that area for both YOLO and AIY. Google Vision receives the whole photo.
+
+Picamera2's `RGB888` arrays are ordered blue, green, red; the live preview reverses the channels before JPEG encoding.
 
 ## Species identification and manual confirmation
 
@@ -281,10 +295,13 @@ The Bird Activity response includes identification-status summary counts and sep
 
 ### Automated test coverage
 
-The current automated suites contain 17 tests:
+The current automated suites contain 31 tests:
 
 - 9 Bird Activity tests covering analytics, species estimates, confirmations, and identification-status filtering.
-- 8 species tests covering the persistent catalog, duplicates, validation, confirmations, and clearing confirmations.
+- 11 species tests covering the persistent catalog, duplicates, validation, confirmations, and clearing confirmations.
+- 5 Gallery tests covering filtering and pagination.
+- 3 cleanup tests covering protection of manually confirmed captures.
+- 3 detector geometry tests covering rotation, the preview area, and input validation.
 
 The species tests use temporary SQLite databases rather than the production database.
 
@@ -305,7 +322,7 @@ Unit tests and static JavaScript checks do not replace live browser, HTTP, camer
 
 ```bash
 cd /home/pi/catcam
-python3 -m unittest -v test_catcam_activity.py test_catcam_species.py
+python3 -m unittest -v test_catcam_activity.py test_catcam_species.py test_catcam_gallery.py test_catcam_cleanup_override.py test_preview_geometry.py
 python3 -m py_compile wildlife_camera.py bird_detection.py catcam_local_ai.py catcam_stats.py catcam_activity.py catcam_gallery.py catcam_cleanup.py catcam_advanced.py
 curl -sS http://192.168.1.201:8080/api/status
 curl -sS 'http://192.168.1.201:8080/api/gallery?mode=bird&page=1'

@@ -44,7 +44,7 @@ CatCam watches a bird feeder, records a six-photo burst when it sees motion, che
 
 1. **Watches a small area of the camera image.** This area is called the *region of interest*, or ROI. Only movement inside the dashed box counts.
 2. **Records a burst of six photos.** Each burst is saved as one event, with six full-resolution photographs.
-3. **Checks the photos for birds.** CatCam uses either Google Cloud Vision or a Local AI service on a Raspberry Pi 4.
+3. **Checks the photos for birds.** CatCam uses either Google Cloud Vision or a Local AI service on a Raspberry Pi 4. Local AI looks at everything visible in the live preview.
 4. **Keeps bird events and alerts you.** Bird-positive bursts are preserved and can be sent to Discord. Non-bird bursts are removed later by the cleanup schedule.
 5. **Shows everything in your browser.** The Dashboard, Gallery, Bird Activity, and Settings pages all run on the camera itself.
 

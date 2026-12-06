@@ -18,7 +18,11 @@ No. It shows a live preview, but it saves still photos. Each motion event is a s
 
 ### What is the ROI?
 
-The **region of interest** is the dashed green box on the live preview. CatCam only reacts to movement inside that box. Drag the box over the feeder and resize it with the round handle to reduce false triggers.
+The **region of interest** is the dashed green box on the live preview. CatCam only reacts to movement inside that box. Drag the box over the feeder and resize it with the round handle to reduce false triggers. The box affects motion only; Local AI looks for birds in the whole preview view.
+
+### Why do saved photos show more than the live preview?
+
+The preview shows the central part of the camera's view, while saved photos use the whole view. Aim the camera so the feeder is well inside the preview.
 
 ### Why do the Portrait and Wide buttons not rotate the camera?
 
@@ -78,7 +82,7 @@ Common causes are wind, leaves, rain, insects, squirrels, people, or a shadow. S
 
 ### Why did the camera miss a bird?
 
-The bird may have been outside the ROI, too small, too blurry, or moving too fast. Motion detection may be disabled, the threshold may be too high, or classification may have checked an empty photo first. See [Troubleshooting](troubleshooting.md#birds-visit-but-there-are-no-bird-events).
+The bird may not have moved enough inside the ROI to trigger a burst, may have been outside the preview view where Local AI looks, or may have been too small, too blurry, or moving too fast. Motion detection may be disabled, the threshold may be too high, or classification may have checked an empty photo first. See [Troubleshooting](troubleshooting.md#birds-visit-but-there-are-no-bird-events).
 
 ### Why does the dashboard say "Camera stalled"?
 
