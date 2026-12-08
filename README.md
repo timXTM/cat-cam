@@ -82,7 +82,7 @@ The case is part of the physical build; its printable design files are not inclu
 | `catcam_advanced.py` | Validation and persistence of advanced settings |
 | `catcam_stats.py` | SQLite schema, events, photo detections, Vision usage, species confirmation |
 | `catcam_activity.py` | Event-based bird analytics, inferred types, hierarchical filters |
-| `catcam_gallery.py` | Database-first Gallery filters and pagination; cached historical-folder discovery |
+| `catcam_gallery.py` | Database-first Gallery filters and pagination; matching lists cached until the database changes; cached historical-folder discovery |
 | `catcam_cleanup.py` | Safe non-bird burst and thumbnail cleanup |
 | `catcam_thumbnails.py` | Background thumbnail generation/cache |
 | `catcam_dashboard.html` | Dashboard and Settings interface |
@@ -252,6 +252,8 @@ Summary counters distinguish confirmed, estimated, and unidentified events. Coun
 
 Gallery query parameters: `mode=all|bird|review|no_bird` (`review` is bird bursts without a confirmed species; `no_bird` includes classification errors), `after=YYYY-MM-DD/HH-MM-SS` (return the bursts following this one in sort order), `only=YYYY-MM-DD/HH-MM-SS` (return that burst if it still matches), `bird_type`, `start`, `end`, `start_hour`, `end_hour`, `order=newest|oldest`, `page`. Default page size is 20. Responses include `cursor` and `remaining`; the Gallery page uses `after` so that confirmations cannot cause bursts to be skipped.
 
+Performance: the matching list is built once per filter and reused until the database changes; the page requests the next batch in advance; browsers keep thumbnails of finished bursts for 30 days. A changed thumbnail size or quality applies to new thumbnails only.
+
 Bird Activity query parameters: `start`, `end` (`YYYY-MM-DD`), optional `start_hour`, `end_hour` (0–23, including overnight ranges), and `bird_type`. The response includes `total_events`, `by_hour`, `by_day`, `by_bird_type`, `available_bird_types`, and matching events. Broader filters such as `Cardinal` may include more specific types such as `Northern cardinal`.
 
 **Metric definition:** A bird-positive capture event counts **one burst**, not six photos, not the number of bird labels, and not necessarily one unique bird visit. Repeated triggers can create multiple events.
@@ -297,11 +299,11 @@ The Bird Activity response includes identification-status summary counts and sep
 
 ### Automated test coverage
 
-The current automated suites contain 39 tests:
+The current automated suites contain 40 tests:
 
 - 9 Bird Activity tests covering analytics, species estimates, confirmations, and identification-status filtering.
 - 11 species tests covering the persistent catalog, duplicates, validation, confirmations, and clearing confirmations.
-- 9 Gallery tests covering filtering, review, cursors, and pagination.
+- 10 Gallery tests covering filtering, review, cursors, caching, and pagination.
 - 4 species name tests covering common-name lookup and display.
 - 3 cleanup tests covering protection of manually confirmed captures.
 - 3 detector geometry tests covering rotation, the preview area, and input validation.

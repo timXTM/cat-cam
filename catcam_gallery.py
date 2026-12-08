@@ -99,27 +99,58 @@ def _archive_snapshot(known_folders):
 _legacy_initial_lock = threading.Lock()
 
 
-def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour='', order='newest', page=1, page_size=20,
-            after='', only=''):
-    """List bursts. mode 'review' is bird bursts with no confirmed species.
+# Building the matching list is the slow part on a Pi Zero, so keep recent
+# lists until the database changes. Later pages then only read their photos.
+CACHE_ENTRIES = 8
+_cache = {}
+_cache_lock = threading.Lock()
+_version_conn = None
+_version_path = None
 
-    after is a 'date/event' cursor: return the bursts that follow it in the
-    sort order, so confirming bursts cannot make later ones get skipped.
-    only returns that single burst, if it still matches the filters.
-    """
-    for key in (after, only):
-        if key and not re.fullmatch(r'\d{4}-\d{2}-\d{2}/\d{2}-\d{2}-\d{2}', key):
-            raise ValueError('Invalid burst reference')
-    if mode not in ('all', 'bird', 'no_bird', 'review'):
-        raise ValueError('Invalid mode')
-    if order not in ('newest', 'oldest'):
-        raise ValueError('Invalid order')
-    try:
-        page = int(page)
-    except (ValueError, TypeError):
-        raise ValueError('Invalid page')
-    if not 1 <= page <= 100000:
-        raise ValueError('Invalid page')
+
+def _database_version():
+    """A value that changes whenever another connection commits a change."""
+    global _version_conn, _version_path
+    db = Path(catcam_stats.DB_PATH)
+    if not db.is_file():
+        return None
+    if _version_path != db:
+        if _version_conn is not None:
+            _version_conn.close()
+        _version_conn = sqlite3.connect('file:' + str(db.resolve()) + '?mode=ro',
+                                        uri=True, timeout=10, check_same_thread=False)
+        _version_path = db
+        _cache.clear()
+    return _version_conn.execute('PRAGMA data_version').fetchone()[0]
+
+
+def clear_cache():
+    with _cache_lock:
+        _cache.clear()
+
+
+def _cached_matches(mode, bird_type, start, end, start_hour, end_hour, order):
+    filters = (mode, bird_type, start, end, str(start_hour), str(end_hour), order,
+               catcam_advanced.get('timezone'), str(BASE_DIR))
+    # One request builds at a time: the Pi Zero has a single processor core.
+    with _cache_lock:
+        # Read the version first, so a change made while building is not missed.
+        version = _database_version()
+        # All bursts also lists historical folders, which are rescanned periodically.
+        if mode == 'all' and not bird_type:
+            version = (version, int(time.monotonic() // LEGACY_REFRESH_SECONDS))
+        cached = _cache.pop(filters, None)
+        if cached is None or cached[0] != version:
+            cached = (version, _find_matches(
+                mode, bird_type, start, end, start_hour, end_hour, order))
+        _cache[filters] = cached  # Most recently used goes last.
+        while len(_cache) > CACHE_ENTRIES:
+            del _cache[next(iter(_cache))]
+        return cached[1]
+
+
+def _find_matches(mode, bird_type, start, end, start_hour, end_hour, order):
+    """Return (sorted matching bursts, available bird types)."""
     # Reuse the existing date/hour/type validation and hierarchy.
     activity = catcam_activity.get_activity(start=start or None, end=end or None,
         start_hour=start_hour or None, end_hour=end_hour or None,
@@ -128,7 +159,7 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
     for event in activity['events']:
         folder = event.get('folder')
         if folder:
-            bird_map[str(Path(folder))] = event
+            bird_map[folder] = event
     types = activity['available_bird_types']
     if bird_type:
         types = catcam_activity.get_activity()['available_bird_types']
@@ -143,12 +174,22 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
             for folder, classification, deleted, photo_count in conn.execute(
                     'SELECT folder, classification, deleted, photo_count FROM events WHERE folder IS NOT NULL ORDER BY id'):
                 if folder:
-                    candidates[str(Path(folder))] = (classification, bool(deleted), photo_count or 0)
+                    candidates[folder] = (classification, bool(deleted), photo_count or 0)
 
-    # Database events can be filtered and paginated without walking the archive.
-    # Only All bursts can contain historical folders lacking a database row.
-    legacy = _archive_snapshot(frozenset(candidates)) if mode == 'all' and not bird_type else {}
-    folders = candidates.keys() | legacy.keys()
+    # Narrow the list before the comparatively slow path and time handling.
+    legacy = {}
+    if bird_type or mode in ('bird', 'review'):
+        folders = [f for f, bird in bird_map.items()
+                   if f in candidates and not (mode == 'review' and bird.get('confirmed_species'))]
+        if bird_type and mode == 'no_bird':
+            folders = [f for f in folders if candidates[f][0] in ('no_bird', 'error')]
+    elif mode == 'no_bird':
+        folders = [f for f, row in candidates.items() if row[0] in ('no_bird', 'error')]
+    else:
+        # Only All bursts can contain historical folders lacking a database row.
+        legacy = _archive_snapshot(frozenset(candidates))
+        folders = candidates.keys() | legacy.keys()
+
     matches = []
     for folder in folders:
         classification, deleted, photo_count = candidates.get(folder, ('unknown', False, 0))
@@ -171,18 +212,35 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
             h = local.hour
             if not (first_hour <= h <= last_hour if first_hour <= last_hour else h >= first_hour or h <= last_hour):
                 continue
-        bird = bird_map.get(folder)
-        if mode == 'bird' and not bird:
-            continue
-        if mode == 'review' and (not bird or bird.get('confirmed_species')):
-            continue
-        # Failed classifications are listed with No birds so they are not hidden.
-        if mode == 'no_bird' and classification not in ('no_bird', 'error'):
-            continue
-        if bird_type and not bird:
-            continue
-        matches.append((burst, local, classification, bird, legacy.get(folder) if is_legacy else None))
+        matches.append((burst, local, classification, bird_map.get(folder),
+                        legacy.get(folder) if is_legacy else None))
     matches.sort(key=lambda item: (item[0].parent.name, item[0].name), reverse=order == 'newest')
+    return matches, types
+
+
+def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour='', order='newest', page=1, page_size=20,
+            after='', only=''):
+    """List bursts. mode 'review' is bird bursts with no confirmed species.
+
+    after is a 'date/event' cursor: return the bursts that follow it in the
+    sort order, so confirming bursts cannot make later ones get skipped.
+    only returns that single burst, if it still matches the filters.
+    """
+    for key in (after, only):
+        if key and not re.fullmatch(r'\d{4}-\d{2}-\d{2}/\d{2}-\d{2}-\d{2}', key):
+            raise ValueError('Invalid burst reference')
+    if mode not in ('all', 'bird', 'no_bird', 'review'):
+        raise ValueError('Invalid mode')
+    if order not in ('newest', 'oldest'):
+        raise ValueError('Invalid order')
+    try:
+        page = int(page)
+    except (ValueError, TypeError):
+        raise ValueError('Invalid page')
+    if not 1 <= page <= 100000:
+        raise ValueError('Invalid page')
+    matches, types = _cached_matches(
+        mode, bird_type, start, end, start_hour, end_hour, order)
     total = len(matches)
 
     def key(item):

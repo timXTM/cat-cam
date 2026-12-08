@@ -746,7 +746,11 @@ class CatCamHandler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header("Content-Type","image/jpeg")
                 self.send_header("Content-Length",str(image_to_send.stat().st_size))
-                self.send_header("Cache-Control","private, max-age=3600")
+                # A finished burst's thumbnails never change, so let the
+                # browser keep them. Fresh ones may still be mid-rotation.
+                settled = time.time() - photo.stat().st_mtime > 600
+                max_age = 2592000 if path.startswith("/thumb/") and settled else 3600
+                self.send_header("Cache-Control", f"private, max-age={max_age}")
                 self.end_headers()
                 with open(image_to_send,"rb") as f:
                     while True:

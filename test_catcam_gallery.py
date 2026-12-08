@@ -22,7 +22,7 @@ class GalleryTests(unittest.TestCase):
         self.db = Path(self.tmp.name) / 'events.db'
         with closing(sqlite3.connect(self.db)) as conn, conn:
             conn.execute('CREATE TABLE events (id INTEGER PRIMARY KEY, folder TEXT, '
-                         'classification TEXT, deleted INTEGER, photo_count INTEGER)')
+                         'classification TEXT, deleted INTEGER, photo_count INTEGER, species_status TEXT)')
         self.patches = [
             patch.object(catcam_gallery, 'BASE_DIR', self.base),
             patch.object(catcam_gallery.catcam_stats, 'DB_PATH', self.db),
@@ -36,6 +36,7 @@ class GalleryTests(unittest.TestCase):
             catcam_gallery._legacy_snapshot = None
             catcam_gallery._legacy_base_dir = None
             catcam_gallery._legacy_refreshed_at = 0
+        catcam_gallery.clear_cache()
 
     def folder(self, name, count=6, classification=None, deleted=False, recorded_count=None):
         folder = self.base / '2026-10-30' / name
@@ -49,6 +50,14 @@ class GalleryTests(unittest.TestCase):
                              (str(folder), classification, int(deleted),
                               count if recorded_count is None else recorded_count))
         return folder
+
+    def confirm(self, *folders):
+        """Confirm bursts the way the app does: with a database write."""
+        self.confirmed.update(str(f) for f in folders)
+        with closing(sqlite3.connect(self.db)) as conn, conn:
+            for folder in folders:
+                conn.execute("UPDATE events SET species_status='confirmed' WHERE folder=?",
+                             (str(folder),))
 
     def activity(self, **filters):
         with closing(sqlite3.connect(self.db)) as conn:
@@ -82,7 +91,7 @@ class GalleryTests(unittest.TestCase):
         done = self.folder('06-00-00', classification='bird')
         self.folder('07-00-00', classification='bird')
         self.folder('08-00-00', classification='no_bird')
-        self.confirmed.add(str(done))
+        self.confirm(done)
         result = catcam_gallery.gallery(mode='review')
         self.assertEqual([e['event'] for e in result['events']], ['07-00-00'])
 
@@ -90,7 +99,7 @@ class GalleryTests(unittest.TestCase):
         folders = [self.folder(f'0{n}-00-00', classification='bird') for n in range(1, 6)]
         first = catcam_gallery.gallery(mode='review', page_size=2)
         self.assertEqual((first['cursor'], first['remaining']), ('2026-10-30/04-00-00', 3))
-        self.confirmed.update(str(f) for f in folders[3:])
+        self.confirm(*folders[3:])
         second = catcam_gallery.gallery(mode='review', page_size=2, after=first['cursor'])
         self.assertEqual([e['event'] for e in second['events']], ['03-00-00', '02-00-00'])
         self.assertEqual(second['remaining'], 1)
@@ -102,10 +111,21 @@ class GalleryTests(unittest.TestCase):
         self.folder('07-00-00', classification='bird')
         result = catcam_gallery.gallery(mode='review', only='2026-10-30/06-00-00')
         self.assertEqual([e['event'] for e in result['events']], ['06-00-00'])
-        self.confirmed.add(str(done))
+        self.confirm(done)
         self.assertEqual(catcam_gallery.gallery(mode='review', only='2026-10-30/06-00-00')['events'], [])
         with self.assertRaises(ValueError):
             catcam_gallery.gallery(after='../etc')
+
+    def test_list_is_reused_until_the_database_changes(self):
+        self.folder('06-00-00', classification='bird')
+        calls = lambda: catcam_gallery.catcam_activity.get_activity.call_count
+        catcam_gallery.gallery(mode='bird', page_size=1)
+        built = calls()
+        catcam_gallery.gallery(mode='bird', page_size=1)
+        self.assertEqual(calls(), built)
+        self.folder('07-00-00', classification='bird')
+        self.assertEqual(catcam_gallery.gallery(mode='bird')['total'], 2)
+        self.assertGreater(calls(), built)
 
     def test_all_keeps_legacy_and_skips_deleted(self):
         self.folder('06-00-00', classification='bird')

@@ -30,6 +30,8 @@ const params=new URLSearchParams(location.search);
 const SAVED='catcam-gallery-return';
 let items=[],total=0,cursor=null,hasMore=false,busy=false,generation=0,failed=false;
 let speciesOptions=[],currentQuery='';
+// The next batch, requested before it is needed.
+let ahead=null;
 for(let h=0;h<24;h++){const label=String(h).padStart(2,'0')+':00';$('fromHour').add(new Option(label,String(h)));$('toHour').add(new Option(label,String(h)))}
 
 function filters(){const q=new URLSearchParams();q.set('mode',$('mode').value);q.set('order',$('order').value);for(const [key,id] of [['bird_type','type'],['start','start'],['end','end'],['start_hour','fromHour'],['end_hour','toHour']])if($(id).value)q.set(key,$(id).value);return q}
@@ -157,16 +159,29 @@ function setTypes(types){
   $('type').value=chosen;
 }
 
+function nextUrl(){const q=new URLSearchParams(currentQuery);if(cursor)q.set('after',cursor);return '/api/gallery?'+q}
+function fetchAhead(){
+  if(busy||!hasMore||!cursor)return;
+  const url=nextUrl();if(ahead&&ahead.url===url)return;
+  const promise=api(url);promise.catch(()=>{});
+  ahead={url,promise,time:Date.now()};
+}
+// Use the early request unless it is old or failed.
+async function nextBatch(url){
+  const early=ahead;ahead=null;
+  if(early&&early.url===url&&Date.now()-early.time<120000){try{return await early.promise}catch(e){}}
+  return api(url);
+}
+
 async function load(reset=false){
   if(busy&&!reset)return;
   if((!!$('fromHour').value)!=(!!$('toHour').value)){$('status').textContent='Select both hours or neither';return}
   if($('start').value&&$('end').value&&$('start').value>$('end').value){$('status').textContent='End date must be after start date';return}
   // A filter change supersedes any request still in flight.
-  if(reset){generation++;items=[];cursor=null;hasMore=false;currentQuery=filters().toString();$('bursts').replaceChildren();$('more').hidden=true}
+  if(reset){generation++;ahead=null;items=[];cursor=null;hasMore=false;currentQuery=filters().toString();$('bursts').replaceChildren();$('more').hidden=true}
   const mine=generation;busy=true;failed=false;$('status').textContent='Loading captures…';
   try{
-    const q=new URLSearchParams(currentQuery);if(cursor)q.set('after',cursor);
-    const data=await api('/api/gallery?'+q);
+    const data=await nextBatch(nextUrl());
     if(mine!==generation)return;
     setTypes(data.available_bird_types);
     if(reset)total=data.total;
@@ -178,14 +193,14 @@ async function load(reset=false){
     if(mine!==generation)return;
     failed=true;$('status').textContent='Error: '+err.message;$('more').hidden=false;console.error(err);
   }finally{
-    if(mine===generation){busy=false;maybeLoadMore()}
+    if(mine===generation){busy=false;setTimeout(fetchAhead,300);maybeLoadMore()}
   }
 }
 
 // Load the next page as the bottom approaches; the button remains for retries.
 function maybeLoadMore(){
   if(busy||failed||!hasMore)return;
-  if($('more').getBoundingClientRect().top<window.innerHeight+800)load();
+  if($('more').getBoundingClientRect().top<window.innerHeight+1500)load();
 }
 addEventListener('scroll',maybeLoadMore,{passive:true});
 addEventListener('resize',maybeLoadMore);
@@ -211,7 +226,7 @@ async function restore(){
   showStatus();showEmpty();
   const card=saved.opened&&document.querySelector(`.burst[data-key="${saved.opened}"]`);
   if(card)window.scrollTo(0,card.getBoundingClientRect().top+window.scrollY-saved.offset);
-  busy=false;maybeLoadMore();
+  busy=false;setTimeout(fetchAhead,300);maybeLoadMore();
   return true;
 }
 
