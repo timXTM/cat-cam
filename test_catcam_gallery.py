@@ -18,6 +18,7 @@ class GalleryTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name) / 'wildlife'
         self.base.mkdir()
+        self.confirmed = set()
         self.db = Path(self.tmp.name) / 'events.db'
         with closing(sqlite3.connect(self.db)) as conn, conn:
             conn.execute('CREATE TABLE events (id INTEGER PRIMARY KEY, folder TEXT, '
@@ -53,6 +54,7 @@ class GalleryTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db)) as conn:
             birds = conn.execute("SELECT folder FROM events WHERE classification='bird'").fetchall()
         events = [{'folder': folder, 'bird_type': 'Cardinal',
+                   'confirmed_species': 'Cardinal' if folder in self.confirmed else None,
                    'detection_engine': 'local_ai'} for (folder,) in birds]
         if filters.get('bird_type') and filters['bird_type'] != 'Cardinal':
             events = []
@@ -75,6 +77,35 @@ class GalleryTests(unittest.TestCase):
         result = catcam_gallery.gallery(mode='no_bird')
         self.assertEqual([(e['event'], e['classification']) for e in result['events']],
                          [('08-00-00', 'error'), ('07-00-00', 'no_bird')])
+
+    def test_review_lists_only_unconfirmed_birds(self):
+        done = self.folder('06-00-00', classification='bird')
+        self.folder('07-00-00', classification='bird')
+        self.folder('08-00-00', classification='no_bird')
+        self.confirmed.add(str(done))
+        result = catcam_gallery.gallery(mode='review')
+        self.assertEqual([e['event'] for e in result['events']], ['07-00-00'])
+
+    def test_cursor_does_not_skip_after_confirmations(self):
+        folders = [self.folder(f'0{n}-00-00', classification='bird') for n in range(1, 6)]
+        first = catcam_gallery.gallery(mode='review', page_size=2)
+        self.assertEqual((first['cursor'], first['remaining']), ('2026-10-30/04-00-00', 3))
+        self.confirmed.update(str(f) for f in folders[3:])
+        second = catcam_gallery.gallery(mode='review', page_size=2, after=first['cursor'])
+        self.assertEqual([e['event'] for e in second['events']], ['03-00-00', '02-00-00'])
+        self.assertEqual(second['remaining'], 1)
+        oldest = catcam_gallery.gallery(mode='bird', order='oldest', after='2026-10-30/03-00-00')
+        self.assertEqual([e['event'] for e in oldest['events']], ['04-00-00', '05-00-00'])
+
+    def test_only_returns_one_matching_burst(self):
+        done = self.folder('06-00-00', classification='bird')
+        self.folder('07-00-00', classification='bird')
+        result = catcam_gallery.gallery(mode='review', only='2026-10-30/06-00-00')
+        self.assertEqual([e['event'] for e in result['events']], ['06-00-00'])
+        self.confirmed.add(str(done))
+        self.assertEqual(catcam_gallery.gallery(mode='review', only='2026-10-30/06-00-00')['events'], [])
+        with self.assertRaises(ValueError):
+            catcam_gallery.gallery(after='../etc')
 
     def test_all_keeps_legacy_and_skips_deleted(self):
         self.folder('06-00-00', classification='bird')

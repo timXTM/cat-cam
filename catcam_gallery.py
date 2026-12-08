@@ -1,4 +1,5 @@
 """Read-only historical capture gallery; never invokes Google Vision."""
+import re
 import sqlite3
 from contextlib import closing
 import threading
@@ -98,8 +99,18 @@ def _archive_snapshot(known_folders):
 _legacy_initial_lock = threading.Lock()
 
 
-def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour='', order='newest', page=1, page_size=20):
-    if mode not in ('all', 'bird', 'no_bird'):
+def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour='', order='newest', page=1, page_size=20,
+            after='', only=''):
+    """List bursts. mode 'review' is bird bursts with no confirmed species.
+
+    after is a 'date/event' cursor: return the bursts that follow it in the
+    sort order, so confirming bursts cannot make later ones get skipped.
+    only returns that single burst, if it still matches the filters.
+    """
+    for key in (after, only):
+        if key and not re.fullmatch(r'\d{4}-\d{2}-\d{2}/\d{2}-\d{2}-\d{2}', key):
+            raise ValueError('Invalid burst reference')
+    if mode not in ('all', 'bird', 'no_bird', 'review'):
         raise ValueError('Invalid mode')
     if order not in ('newest', 'oldest'):
         raise ValueError('Invalid order')
@@ -163,6 +174,8 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
         bird = bird_map.get(folder)
         if mode == 'bird' and not bird:
             continue
+        if mode == 'review' and (not bird or bird.get('confirmed_species')):
+            continue
         # Failed classifications are listed with No birds so they are not hidden.
         if mode == 'no_bird' and classification not in ('no_bird', 'error'):
             continue
@@ -171,8 +184,22 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
         matches.append((burst, local, classification, bird, legacy.get(folder) if is_legacy else None))
     matches.sort(key=lambda item: (item[0].parent.name, item[0].name), reverse=order == 'newest')
     total = len(matches)
+
+    def key(item):
+        return item[0].parent.name + '/' + item[0].name
+
+    if only:
+        selected = [item for item in matches if key(item) == only]
+        remaining = 0
+    else:
+        if after:
+            matches = [item for item in matches
+                       if (key(item) < after if order == 'newest' else key(item) > after)]
+        first = 0 if after else (page - 1) * page_size
+        selected = matches[first:first + page_size]
+        remaining = max(0, len(matches) - first - page_size)
     events = []
-    for burst, local, classification, bird, legacy_photos in matches[(page-1)*page_size:page*page_size]:
+    for burst, local, classification, bird, legacy_photos in selected:
         # Verify only the returned page's files. The capture worker and cleanup
         # worker update the DB for modern events, so no full archive walk is needed.
         photos = (legacy_photos if legacy_photos is not None else
@@ -191,4 +218,7 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
             'species_status': bird.get('species_status') if bird else None,
             'photos': photos})
     return {'events': events, 'total': total,
-            'page': page, 'page_size': page_size, 'available_bird_types': types}
+            'page': page, 'page_size': page_size, 'available_bird_types': types,
+            'remaining': remaining,
+            # Lets the browser continue even if a page's photos have vanished.
+            'cursor': key(selected[-1]) if selected else None}

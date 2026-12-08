@@ -43,6 +43,7 @@ CATCAM_URL=http://127.0.0.1:18080 .venv-docs/bin/python scripts/capture_docs_scr
 - Dashboard, Settings, paginated Gallery, burst details, and Bird Activity analytics.
 - In-app **Help** link and `/help` redirect to the published MkDocs user guide, plus a screenshot refresh script for the docs.
 - Searchable species-confirmation dropdown with the ability to add new species.
+- Species review directly on Gallery cards, a **Needs review** filter, automatic loading while scrolling, and position kept when returning from a burst.
 - Persistent SQLite species catalog with case-insensitive duplicate prevention.
 - Manual species confirmations stored separately from original AI estimates.
 - Bird Activity identification-status filters: All, AI estimated, Manually confirmed, and Unidentified.
@@ -249,7 +250,7 @@ Summary counters distinguish confirmed, estimated, and unidentified events. Coun
 | `/stream.mjpg` | Live MJPEG |
 | `/photo/...`, `/thumb/...` | Full JPEG and cached thumbnail |
 
-Gallery query parameters: `mode=all|bird|no_bird` (`no_bird` includes classification errors), `bird_type`, `start`, `end`, `start_hour`, `end_hour`, `order=newest|oldest`, `page`. Default page size is 20.
+Gallery query parameters: `mode=all|bird|review|no_bird` (`review` is bird bursts without a confirmed species; `no_bird` includes classification errors), `after=YYYY-MM-DD/HH-MM-SS` (return the bursts following this one in sort order), `only=YYYY-MM-DD/HH-MM-SS` (return that burst if it still matches), `bird_type`, `start`, `end`, `start_hour`, `end_hour`, `order=newest|oldest`, `page`. Default page size is 20. Responses include `cursor` and `remaining`; the Gallery page uses `after` so that confirmations cannot cause bursts to be skipped.
 
 Bird Activity query parameters: `start`, `end` (`YYYY-MM-DD`), optional `start_hour`, `end_hour` (0–23, including overnight ranges), and `bird_type`. The response includes `total_events`, `by_hour`, `by_day`, `by_bird_type`, `available_bird_types`, and matching events. Broader filters such as `Cardinal` may include more specific types such as `Northern cardinal`.
 
@@ -296,11 +297,11 @@ The Bird Activity response includes identification-status summary counts and sep
 
 ### Automated test coverage
 
-The current automated suites contain 36 tests:
+The current automated suites contain 39 tests:
 
 - 9 Bird Activity tests covering analytics, species estimates, confirmations, and identification-status filtering.
 - 11 species tests covering the persistent catalog, duplicates, validation, confirmations, and clearing confirmations.
-- 6 Gallery tests covering filtering and pagination.
+- 9 Gallery tests covering filtering, review, cursors, and pagination.
 - 4 species name tests covering common-name lookup and display.
 - 3 cleanup tests covering protection of manually confirmed captures.
 - 3 detector geometry tests covering rotation, the preview area, and input validation.

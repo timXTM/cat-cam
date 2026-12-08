@@ -15,25 +15,218 @@
  .mode,.dark-switch{order:1;margin-left:auto}
 }
 
+.review{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.review select{min-width:230px;max-width:100%}.review button{border:1px solid var(--green);border-radius:8px;padding:8px 13px;font-weight:700;background:var(--card);color:var(--green)}.review button.primary{background:var(--green);color:#fff}.review button:disabled{opacity:.5;cursor:default}.review .message{color:var(--muted)}.burst.reviewed{border-color:var(--green)}
 </style><link rel="stylesheet" href="/catcam_header.css">
 <script src="/catcam_species_names.js"></script>
 </head><body><div class="shell"><header id="catcam-header" class="catcam-shared-header"></header>
 <script src="/catcam_header.js"></script>
-<h1>Capture Gallery</h1><p class="sub">Browse historical capture bursts, including birds and non-birds. Each burst shows its available photographs. Photos deleted by retention cleanup cannot be displayed. Unclassified historical bursts appear under All bursts.</p>
-<div class="toolbar"><label>Show<select id="mode"><option value="all">All bursts</option><option value="bird">Birds only</option><option value="no_bird">No birds</option></select></label><label>Bird type<select id="type"><option value="">All bird types</option></select></label><label>From date<input id="start" type="date"></label><label>To date<input id="end" type="date"></label><label>From hour (selected timezone)<select id="fromHour"><option value="">All hours</option></select></label><label>To hour (selected timezone)<select id="toHour"><option value="">All hours</option></select></label><label>Sort<select id="order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label><button id="apply">Apply filters</button><span id="status" class="status" role="status">Loading…</span></div>
+<h1>Capture Gallery</h1><p class="sub">Browse historical capture bursts, including birds and non-birds. Each burst shows its available photographs. Photos deleted by retention cleanup cannot be displayed. Unclassified historical bursts appear under All bursts. Confirm a species on any burst here; <strong>Needs review</strong> lists bird bursts you have not confirmed.</p>
+<div class="toolbar"><label>Show<select id="mode"><option value="all">All bursts</option><option value="bird">Birds only</option><option value="review">Needs review</option><option value="no_bird">No birds</option></select></label><label>Bird type<select id="type"><option value="">All bird types</option></select></label><label>From date<input id="start" type="date"></label><label>To date<input id="end" type="date"></label><label>From hour (selected timezone)<select id="fromHour"><option value="">All hours</option></select></label><label>To hour (selected timezone)<select id="toHour"><option value="">All hours</option></select></label><label>Sort<select id="order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label><button id="apply">Apply filters</button><span id="status" class="status" role="status">Loading…</span></div>
 <div id="bursts"></div><div class="foot"><button id="more" class="more" hidden>Show more captures</button></div></div>
 <script>
-'use strict';const $=id=>document.getElementById(id);const params=new URLSearchParams(location.search);let page=1,total=0,busy=false;
+'use strict';
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+const SAVED='catcam-gallery-return';
+let items=[],total=0,cursor=null,hasMore=false,busy=false,generation=0,failed=false;
+let speciesOptions=[],currentQuery='';
 for(let h=0;h<24;h++){const label=String(h).padStart(2,'0')+':00';$('fromHour').add(new Option(label,String(h)));$('toHour').add(new Option(label,String(h)))}
-function filters(){const q=new URLSearchParams();q.set('mode',$('mode').value);q.set('order',$('order').value);q.set('page',page);for(const [key,id] of [['bird_type','type'],['start','start'],['end','end'],['start_hour','fromHour'],['end_hour','toHour']])if($(id).value)q.set(key,$(id).value);return q}
-function selection(){const q=filters();q.delete('page');return q.toString()}
-function addCard(e,galleryQuery){const card=document.createElement('section');card.className='burst';const head=document.createElement('div');head.className='burst-head';const title=document.createElement('div');const h=document.createElement('h2');h.textContent=e.date+' '+e.event.replaceAll('-',':')+' · '+(formatCatcamSpecies(e.bird_type)||({'no_bird':'No bird detected','pending':'Pending classification','error':'Classification error'}[e.classification]||'Unclassified'));const sub=document.createElement('small');sub.textContent=e.photos.length+' available photos';title.append(h,sub);if(e.classification==='bird'){const detail=document.createElement('small');const aiDisplay=e.ai_species
-                ?(e.ai_common_name
-                    ?e.ai_common_name+' ('+e.ai_species+')'
-                    :e.ai_species)
-                :null;
-                const confirmed=!!e.confirmed_species;const estimated=!!e.ai_species&&!confirmed;const score=e.ai_species_score;detail.textContent=confirmed?'✓ Confirmed species':estimated?'AIY estimate: '+aiDisplay+(score==null?'':` · ${(100*Number(score)).toFixed(1)}% confidence`)+' · Unreviewed':e.detection_engine==='local_ai'?'Bird detected · Species unidentified':'Google Vision bird classification';title.append(document.createTextNode(' · '),detail)}const returnTo='&return='+encodeURIComponent('/gallery?'+galleryQuery);const eventPath='/event?date='+encodeURIComponent(e.date)+'&event='+encodeURIComponent(e.event);const link=document.createElement('a');link.href=eventPath+returnTo;link.textContent='Open burst →';head.append(title,link);const photos=document.createElement('div');photos.className='photos';for(const file of e.photos){const path=encodeURIComponent(e.date)+'/'+encodeURIComponent(e.event)+'/'+encodeURIComponent(file);const a=document.createElement('a');a.href=eventPath+'&photo='+encodeURIComponent(file)+returnTo;const img=document.createElement('img');img.src='/thumb/'+path;img.loading='lazy';img.alt='Capture '+file;img.addEventListener('error',()=>a.remove());a.append(img);photos.append(a)}card.append(head,photos);return card}
-async function load(reset=false){if(busy)return;if(reset){page=1;$('bursts').replaceChildren()}if((!!$('fromHour').value)!=(!!$('toHour').value)){$('status').textContent='Select both hours or neither';return}if($('start').value&&$('end').value&&$('start').value>$('end').value){$('status').textContent='End date must be after start date';return}busy=true;$('apply').disabled=true;$('more').disabled=true;$('status').textContent='Loading captures…';const galleryQuery=selection();try{const res=await fetch('/api/gallery?'+filters(),{cache:'no-store'});const data=await res.json();if(!res.ok)throw Error(data.error||'HTTP '+res.status);const chosen=$('type').value;$('type').replaceChildren(new Option('All bird types',''));for(const name of data.available_bird_types||[])$('type').add(new Option(formatCatcamSpecies(name),name));$('type').value=chosen;total=data.total;for(const e of data.events||[])$('bursts').append(addCard(e,galleryQuery));if(reset&&!total){const p=document.createElement('p');p.className='empty';p.textContent='No matching captures with photos available.';$('bursts').append(p)}const shown=Math.min(page*data.page_size,total);$('status').textContent=`Showing ${shown} of ${total} matching bursts`;$('more').hidden=shown>=total;history.replaceState(null,'','/gallery?'+galleryQuery)}catch(err){$('status').textContent='Error: '+err.message;console.error(err)}finally{busy=false;$('apply').disabled=false;$('more').disabled=false}}
-$('apply').addEventListener('click',()=>load(true));$('mode').addEventListener('change',()=>{if($('mode').value==='no_bird')$('type').value='';load(true)});$('type').addEventListener('change',()=>{if($('type').value)$('mode').value='bird';load(true)});$('more').addEventListener('click',()=>{page++;load()});
-for(const [key,id] of [['mode','mode'],['bird_type','type'],['start','start'],['end','end'],['start_hour','fromHour'],['end_hour','toHour'],['order','order']]){const v=params.get(key);if(v!==null){if(id==='type')$('type').add(new Option(formatCatcamSpecies(v),v));$(id).value=v}}if(params.has('bird_type'))$('mode').value='bird';(async()=>{if(!params.has('mode')&&!params.has('bird_type')){try{const r=await fetch('/api/advanced-settings',{cache:'no-store'});if(r.ok){const d=await r.json();if(['all','bird','no_bird'].includes(d.settings?.gallery_default))$('mode').value=d.settings.gallery_default}}catch(e){console.warn('Gallery default unavailable',e)}}load(true)})();
+
+function filters(){const q=new URLSearchParams();q.set('mode',$('mode').value);q.set('order',$('order').value);for(const [key,id] of [['bird_type','type'],['start','start'],['end','end'],['start_hour','fromHour'],['end_hour','toHour']])if($(id).value)q.set(key,$(id).value);return q}
+const keyOf=e=>e.date+'/'+e.event;
+
+async function api(url,body){
+  const res=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const data=await res.json();
+  if(!res.ok)throw Error(data.message||data.error||'HTTP '+res.status);
+  return data;
+}
+
+async function loadSpecies(){
+  try{const data=await api('/api/species-options');speciesOptions=data.species_options||[]}
+  catch(e){console.warn('Species list unavailable',e)}
+}
+function fillSpecies(select,chosen){
+  select.replaceChildren(new Option('Choose species…',''));
+  for(const item of speciesOptions)select.add(new Option(item.label,item.value));
+  select.add(new Option('＋ Add new species…','__add__'));
+  const match=speciesOptions.find(item=>item.value.toLowerCase()===String(chosen||'').toLowerCase());
+  select.value=match?match.value:'';
+}
+
+function titleText(e){
+  const result={'no_bird':'No bird detected','pending':'Pending classification','error':'Classification error'}[e.classification]||'Unclassified';
+  return e.date+' '+e.event.replaceAll('-',':')+' · '+(formatCatcamSpecies(e.confirmed_species||e.bird_type)||(e.classification==='bird'?'Bird':result));
+}
+function detailText(e){
+  if(e.confirmed_species)return '✓ Confirmed species';
+  if(e.classification!=='bird')return '';
+  if(e.ai_species){
+    const name=e.ai_common_name?e.ai_common_name+' ('+e.ai_species+')':e.ai_species;
+    const score=e.ai_species_score==null?'':` · ${(100*Number(e.ai_species_score)).toFixed(1)}% confidence`;
+    return 'AIY estimate: '+name+score+' · Unreviewed';
+  }
+  return e.detection_engine==='local_ai'?'Bird detected · Species unidentified':'Google Vision bird classification';
+}
+
+// Save (or, with null, remove) a confirmation and update only this card.
+async function confirmSpecies(e,species,card){
+  const controls=card.querySelectorAll('.review button,.review select');
+  controls.forEach(c=>c.disabled=true);
+  const message=card.querySelector('.review .message');message.textContent='Saving…';
+  try{
+    if(species&&!speciesOptions.some(item=>item.value.toLowerCase()===species.toLowerCase())){
+      species=(await api('/api/species-add',{species})).species;
+      await loadSpecies();
+    }
+    const saved=await api('/api/species-confirmation',{date:e.date,event:e.event,species});
+    e.confirmed_species=saved.confirmed_species;
+    e.species_status=saved.species_status;
+    e.classification=saved.classification;
+    if(!saved.confirmed_species)e.bird_type=e.ai_common_name||e.ai_species||null;
+    const index=items.findIndex(item=>keyOf(item)===keyOf(e));
+    if(index>=0)items[index]=e;
+    card.replaceWith(makeCard(e));
+  }catch(err){
+    message.textContent='Not saved: '+err.message;
+    controls.forEach(c=>c.disabled=false);
+  }
+}
+
+function reviewControls(e,card){
+  const row=document.createElement('div');row.className='review';
+  const button=(text,action,primary)=>{const b=document.createElement('button');b.type='button';b.textContent=text;if(primary)b.className='primary';b.addEventListener('click',action);row.append(b);return b};
+  const estimate=e.ai_common_name||e.ai_species;
+  if(!e.confirmed_species&&e.classification==='bird'&&estimate)button('✓ Correct',()=>confirmSpecies(e,estimate,card),true).title='Confirm the AIY estimate';
+  const select=document.createElement('select');select.setAttribute('aria-label','Species for burst '+keyOf(e));
+  fillSpecies(select,e.confirmed_species);
+  const save=button('Save',()=>confirmSpecies(e,select.value,card));
+  save.disabled=true;row.insertBefore(select,save);
+  select.addEventListener('change',()=>{
+    if(select.value==='__add__'){
+      const name=(prompt('New species name')||'').trim();
+      if(name){select.add(new Option(name,name));select.value=name}else select.value='';
+    }
+    save.disabled=!select.value||select.value===e.confirmed_species;
+  });
+  if(e.confirmed_species)button('Remove confirmation',()=>confirmSpecies(e,null,card));
+  const message=document.createElement('span');message.className='message';message.setAttribute('role','status');row.append(message);
+  return row;
+}
+
+function makeCard(e){
+  const card=document.createElement('section');card.className='burst'+(e.confirmed_species?' reviewed':'');card.dataset.key=keyOf(e);
+  const head=document.createElement('div');head.className='burst-head';const title=document.createElement('div');
+  const h=document.createElement('h2');h.textContent=titleText(e);
+  const sub=document.createElement('small');sub.textContent=e.photos.length+' available photos';title.append(h,sub);
+  if(detailText(e)){const detail=document.createElement('small');detail.textContent=detailText(e);title.append(document.createTextNode(' · '),detail)}
+  const returnTo='&return='+encodeURIComponent('/gallery?'+currentQuery);
+  const eventPath='/event?date='+encodeURIComponent(e.date)+'&event='+encodeURIComponent(e.event);
+  const link=document.createElement('a');link.href=eventPath+returnTo;link.textContent='Open burst →';link.addEventListener('click',()=>remember(e));head.append(title,link);
+  const photos=document.createElement('div');photos.className='photos';
+  for(const file of e.photos){
+    const path=encodeURIComponent(e.date)+'/'+encodeURIComponent(e.event)+'/'+encodeURIComponent(file);
+    const a=document.createElement('a');a.href=eventPath+'&photo='+encodeURIComponent(file)+returnTo;a.addEventListener('click',()=>remember(e));
+    const img=document.createElement('img');img.src='/thumb/'+path;img.loading='lazy';img.alt='Capture '+file;img.addEventListener('error',()=>a.remove());a.append(img);photos.append(a);
+  }
+  card.append(head,photos);
+  // Bursts without a database record cannot store a confirmation.
+  if(e.classification!=='unknown')card.append(reviewControls(e,card));
+  return card;
+}
+
+// Keep the loaded bursts and scroll position while a burst is being viewed.
+function remember(e){
+  const card=document.querySelector(`.burst[data-key="${keyOf(e)}"]`);
+  try{sessionStorage.setItem(SAVED,JSON.stringify({query:currentQuery,items,total,cursor,hasMore,opened:keyOf(e),offset:card?card.getBoundingClientRect().top:0,time:Date.now()}))}
+  catch(err){console.warn('Could not save gallery position',err)}
+}
+
+function showStatus(){
+  $('status').textContent=`Showing ${items.length} of ${total} matching bursts`;
+  $('more').hidden=!hasMore;
+}
+function showEmpty(){
+  if(items.length||hasMore)return;
+  const p=document.createElement('p');p.className='empty';p.textContent='No matching captures with photos available.';$('bursts').append(p);
+}
+function setTypes(types){
+  const chosen=$('type').value;$('type').replaceChildren(new Option('All bird types',''));
+  for(const name of types||[])$('type').add(new Option(formatCatcamSpecies(name),name));
+  if(chosen&&![...$('type').options].some(o=>o.value===chosen))$('type').add(new Option(formatCatcamSpecies(chosen),chosen));
+  $('type').value=chosen;
+}
+
+async function load(reset=false){
+  if(busy&&!reset)return;
+  if((!!$('fromHour').value)!=(!!$('toHour').value)){$('status').textContent='Select both hours or neither';return}
+  if($('start').value&&$('end').value&&$('start').value>$('end').value){$('status').textContent='End date must be after start date';return}
+  // A filter change supersedes any request still in flight.
+  if(reset){generation++;items=[];cursor=null;hasMore=false;currentQuery=filters().toString();$('bursts').replaceChildren();$('more').hidden=true}
+  const mine=generation;busy=true;failed=false;$('status').textContent='Loading captures…';
+  try{
+    const q=new URLSearchParams(currentQuery);if(cursor)q.set('after',cursor);
+    const data=await api('/api/gallery?'+q);
+    if(mine!==generation)return;
+    setTypes(data.available_bird_types);
+    if(reset)total=data.total;
+    for(const e of data.events){items.push(e);$('bursts').append(makeCard(e))}
+    cursor=data.cursor;hasMore=data.remaining>0&&!!cursor;
+    showStatus();if(reset)showEmpty();
+    history.replaceState(null,'','/gallery?'+currentQuery);
+  }catch(err){
+    if(mine!==generation)return;
+    failed=true;$('status').textContent='Error: '+err.message;$('more').hidden=false;console.error(err);
+  }finally{
+    if(mine===generation){busy=false;maybeLoadMore()}
+  }
+}
+
+// Load the next page as the bottom approaches; the button remains for retries.
+function maybeLoadMore(){
+  if(busy||failed||!hasMore)return;
+  if($('more').getBoundingClientRect().top<window.innerHeight+800)load();
+}
+addEventListener('scroll',maybeLoadMore,{passive:true});
+addEventListener('resize',maybeLoadMore);
+
+async function restore(){
+  let saved=null;
+  try{saved=JSON.parse(sessionStorage.getItem(SAVED));sessionStorage.removeItem(SAVED)}catch(e){}
+  currentQuery=filters().toString();
+  if(!saved||saved.query!==currentQuery||Date.now()-saved.time>3600000)return false;
+  ({items,total,cursor,hasMore}=saved);
+  busy=true;
+  // The opened burst may have been confirmed or changed on its own page.
+  try{
+    const q=new URLSearchParams(currentQuery);q.set('only',saved.opened);
+    const data=await api('/api/gallery?'+q);setTypes(data.available_bird_types);
+    const index=items.findIndex(e=>keyOf(e)===saved.opened);
+    if(index>=0){
+      if(data.events.length)items[index]=data.events[0];
+      else{items.splice(index,1);total=Math.max(0,total-1);saved.opened=items[index]?keyOf(items[index]):null}
+    }
+  }catch(e){console.warn('Could not refresh the opened burst',e)}
+  $('bursts').replaceChildren(...items.map(makeCard));
+  showStatus();showEmpty();
+  const card=saved.opened&&document.querySelector(`.burst[data-key="${saved.opened}"]`);
+  if(card)window.scrollTo(0,card.getBoundingClientRect().top+window.scrollY-saved.offset);
+  busy=false;maybeLoadMore();
+  return true;
+}
+
+$('apply').addEventListener('click',()=>load(true));
+$('mode').addEventListener('change',()=>{if($('mode').value==='no_bird')$('type').value='';load(true)});
+$('type').addEventListener('change',()=>{if($('type').value&&$('mode').value!=='review')$('mode').value='bird';load(true)});
+$('more').addEventListener('click',()=>load());
+for(const [key,id] of [['mode','mode'],['bird_type','type'],['start','start'],['end','end'],['start_hour','fromHour'],['end_hour','toHour'],['order','order']]){const v=params.get(key);if(v!==null){if(id==='type')$('type').add(new Option(formatCatcamSpecies(v),v));$(id).value=v}}
+if(params.has('bird_type')&&$('mode').value!=='review')$('mode').value='bird';
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+// Returning with the browser's Back button may reuse the page as it was.
+addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+(async()=>{
+  if(!params.has('mode')&&!params.has('bird_type')){try{const d=await api('/api/advanced-settings');if(['all','bird','no_bird'].includes(d.settings?.gallery_default))$('mode').value=d.settings.gallery_default}catch(e){console.warn('Gallery default unavailable',e)}}
+  await loadSpecies();
+  if(!await restore())load(true);
+})();
 </script></body></html>

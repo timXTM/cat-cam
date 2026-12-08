@@ -26,7 +26,7 @@ Species are shown as the common name followed by the scientific name, for exampl
 
 | Filter | What it does |
 | --- | --- |
-| **Show** | **All bursts**, **Birds only**, or **No birds**. **No birds** also lists bursts with a classification error. |
+| **Show** | **All bursts**, **Birds only**, **Needs review** (bird bursts without a confirmed species), or **No birds**. **No birds** also lists bursts with a classification error. |
 | **Bird type** | Limits results to one bird type. Broad types such as Cardinal include more specific types. |
 | **From date / To date** | Limits results to a date range. |
 | **From hour / To hour** | Limits results to a time of day in the configured timezone. Choose **both** hours or **neither**. |
@@ -36,7 +36,8 @@ Press **Apply filters** to reload the list. The status line shows `Showing X of 
 
 Your applied filters are kept in the Gallery URL. When you open a burst or a specific photo, **← Gallery** and **← Back to gallery** return to the same filters; your browser's Back button does too. You can also bookmark or share the filtered Gallery URL. A direct visit to Gallery without filters still uses your default Gallery preference.
 
-- **Show more captures** appears when there are more results. It adds the next page without losing the current list.
+- More bursts load automatically as you scroll toward the bottom. **Show more captures** remains for retrying if loading fails.
+- When you open a burst and come back, the Gallery returns to the same place in the list.
 - If no bursts match, the page says **No matching captures with photos available.**
 
 !!! tip "The starting filter"
@@ -47,6 +48,18 @@ Your applied filters are kept in the Gallery URL. When you open a burst or a spe
 - If you choose a **From hour**, you must also choose a **To hour**, and the other way around.
 - If you set both dates, the end date must be on or after the start date.
 - Hours use the timezone configured in Settings, not the timezone of your phone.
+
+## Review species from the Gallery
+
+Each burst card has its own species controls, so you do not need to open the burst.
+
+- **✓ Correct** confirms the AI estimate with one press. It appears when there is an estimate you have not confirmed. A species that is new to your list is added to it.
+- To choose another species, pick it from the list and press **Save**. Use **＋ Add new species…** if it is missing.
+- **Remove confirmation** undoes your choice.
+
+The card updates in place. Under **Needs review**, a burst you just confirmed stays on screen so you can correct it, and drops off the next time the list is loaded.
+
+Confirming a burst marked **No bird detected** records it as a bird and protects it from cleanup.
 
 ## Open a burst
 

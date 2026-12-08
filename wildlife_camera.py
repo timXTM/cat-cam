@@ -634,7 +634,8 @@ class CatCamHandler(BaseHTTPRequestHandler):
                     mode=arg('mode', 'all'), bird_type=arg('bird_type'),
                     start=arg('start'), end=arg('end'),
                     start_hour=arg('start_hour'), end_hour=arg('end_hour'),
-                    order=arg('order', 'newest'), page=arg('page', '1'))
+                    order=arg('order', 'newest'), page=arg('page', '1'),
+                    after=arg('after'), only=arg('only'))
                 self.send_body(200, json.dumps(data), "application/json; charset=utf-8")
             except ValueError as exc:
                 self.send_body(400, json.dumps({'error': str(exc)}), "application/json; charset=utf-8")
