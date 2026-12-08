@@ -10,6 +10,7 @@ from datetime import datetime, date
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import catcam_advanced
+from catcam_species_names import common_name_for, title_name
 
 DB_PATH = Path('/home/pi/catcam_data/catcam_stats.db')
 LOCAL_TZ = ZoneInfo('America/New_York')
@@ -251,10 +252,11 @@ def get_activity(start=None, end=None, start_hour=None, end_hour=None,
         ai_score = row['ai_species_score'] if engine == 'local_ai' else None
         confirmed = row['confirmed_species']
         # Keep the AI estimate separate from the human confirmation.
-        estimated_species = (
-            SPECIES_ALIASES.get(ai_species.strip().casefold(), ai_species)
-            if ai_species else species
-        )
+        ai_common = (
+            SPECIES_ALIASES.get(ai_species.strip().casefold())
+            or common_name_for(ai_species)
+        ) if ai_species else None
+        estimated_species = (ai_common or ai_species) if ai_species else species
         estimated_confidence = ai_score if ai_species else confidence
 
         if estimated_species == UNKNOWN:
@@ -309,10 +311,7 @@ def get_activity(start=None, end=None, start_hour=None, end_hour=None,
              'identification_status': status,
              'detection_engine': engine, 'ai_species': ai_species,
              'ai_species_score': ai_score,
-              'ai_common_name': (
-                  SPECIES_ALIASES.get(ai_species.strip().casefold())
-                  if ai_species else None
-              ),
+              'ai_common_name': title_name(ai_common) if ai_common else None,
               'confirmed_species': confirmed,
              'species_status': row['species_status'] or 'unreviewed',
              'first_bird_photo': row['first_bird_photo'],

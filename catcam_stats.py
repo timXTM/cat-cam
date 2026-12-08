@@ -430,7 +430,10 @@ def ai_common_name(scientific_name):
     if not scientific_name:
         return None
     from catcam_activity import SPECIES_ALIASES
-    return SPECIES_ALIASES.get(scientific_name.strip().casefold())
+    from catcam_species_names import common_name_for, title_name
+    common = (SPECIES_ALIASES.get(scientific_name.strip().casefold())
+              or common_name_for(scientific_name))
+    return title_name(common) if common else None
 
 
 def get_event_details(folder):

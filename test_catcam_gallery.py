@@ -67,6 +67,15 @@ class GalleryTests(unittest.TestCase):
         self.assertEqual(result['events'][0]['event'], '06-00-00')
         self.assertEqual(len(result['events'][0]['photos']), 6)
 
+    def test_no_bird_filter_includes_classification_errors(self):
+        self.folder('06-00-00', classification='bird')
+        self.folder('07-00-00', classification='no_bird')
+        self.folder('08-00-00', classification='error')
+        self.folder('09-00-00', classification='pending')
+        result = catcam_gallery.gallery(mode='no_bird')
+        self.assertEqual([(e['event'], e['classification']) for e in result['events']],
+                         [('08-00-00', 'error'), ('07-00-00', 'no_bird')])
+
     def test_all_keeps_legacy_and_skips_deleted(self):
         self.folder('06-00-00', classification='bird')
         self.folder('07-00-00', classification='no_bird', deleted=True)

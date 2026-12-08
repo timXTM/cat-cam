@@ -9,6 +9,7 @@ import io
 import socket
 import threading
 import catcam_stats
+import catcam_species_names
 import bird_detection
 import catcam_local_ai
 import catcam_cleanup
@@ -433,6 +434,10 @@ class CatCamHandler(BaseHTTPRequestHandler):
             "/catcam_species_names.js"
         ):
             filename = path.lstrip("/")
+            if filename == "catcam_species_names.js":
+                self.send_body(200, catcam_species_names.javascript(),
+                               "text/javascript; charset=utf-8")
+                return
             try:
                 content = (Path(__file__).resolve().parent / filename).read_text(encoding="utf-8")
             except OSError:

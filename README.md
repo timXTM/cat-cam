@@ -37,7 +37,7 @@ CATCAM_URL=http://127.0.0.1:18080 .venv-docs/bin/python scripts/capture_docs_scr
 - Two detection engines: Google Cloud Vision and authenticated Pi 4 Local AI (YOLO bird detection with optional AIY Birds species identification).
 - Local AI searches everything visible in the live preview, so a bird that extends beyond the motion ROI can still be detected.
 - Photo-by-photo detection records, including checked photographs, first bird-positive photograph, species estimates, and confidence scores.
-- English common names displayed alongside scientific names for AIY species identifications.
+- Species shown as common name followed by scientific name, including AIY estimates, bird type lists, and Discord alerts.
 - Bird-positive bursts retained and optionally delivered to Discord with all six photographs.
 - Conservative cleanup of fully classified non-bird bursts after the configured retention period.
 - Dashboard, Settings, paginated Gallery, burst details, and Bird Activity analytics.
@@ -90,6 +90,7 @@ The case is part of the physical build; its printable design files are not inclu
 | `catcam_bird_activity.html` | Bird Activity charts and event listing |
 | `catcam_bird_gallery.html` | Legacy bird gallery template (current `/bird-gallery` route uses main Gallery) |
 | `catcam_header.css`, `catcam_header.js` | Shared navigation and camera-health header |
+| `catcam_species_names.py`, `catcam_bird_names.py` | Species name formatting (also serves `/catcam_species_names.js`) and the generated common-name table |
 | `docs/` | MkDocs user guide source and screenshots |
 | `mkdocs.yml`, `requirements-docs.txt` | User guide configuration and build dependencies |
 | `scripts/capture_docs_screenshots.py` | Playwright screenshot capture for the user guide |
@@ -184,7 +185,7 @@ CatCam distinguishes automated species estimates from human-confirmed identifica
 
 - Google Vision labels are interpreted using the species and broader-category rules in `catcam_activity.py`.
 - Local AI can return an AIY scientific species name and confidence score.
-- Known scientific names are translated to English common names using CatCam's species aliases.
+- AIY scientific names are translated to English common names using CatCam's curated aliases, then the generated table in `catcam_bird_names.py` (from Wikidata). A few labels without an English name stay scientific.
 - The original AI estimate remains stored even when a person confirms a different species.
 - Automated predictions are estimates, not verified identifications.
 
@@ -248,7 +249,7 @@ Summary counters distinguish confirmed, estimated, and unidentified events. Coun
 | `/stream.mjpg` | Live MJPEG |
 | `/photo/...`, `/thumb/...` | Full JPEG and cached thumbnail |
 
-Gallery query parameters: `mode=all|bird|no_bird`, `bird_type`, `start`, `end`, `start_hour`, `end_hour`, `order=newest|oldest`, `page`. Default page size is 20.
+Gallery query parameters: `mode=all|bird|no_bird` (`no_bird` includes classification errors), `bird_type`, `start`, `end`, `start_hour`, `end_hour`, `order=newest|oldest`, `page`. Default page size is 20.
 
 Bird Activity query parameters: `start`, `end` (`YYYY-MM-DD`), optional `start_hour`, `end_hour` (0–23, including overnight ranges), and `bird_type`. The response includes `total_events`, `by_hour`, `by_day`, `by_bird_type`, `available_bird_types`, and matching events. Broader filters such as `Cardinal` may include more specific types such as `Northern cardinal`.
 
@@ -295,11 +296,12 @@ The Bird Activity response includes identification-status summary counts and sep
 
 ### Automated test coverage
 
-The current automated suites contain 31 tests:
+The current automated suites contain 36 tests:
 
 - 9 Bird Activity tests covering analytics, species estimates, confirmations, and identification-status filtering.
 - 11 species tests covering the persistent catalog, duplicates, validation, confirmations, and clearing confirmations.
-- 5 Gallery tests covering filtering and pagination.
+- 6 Gallery tests covering filtering and pagination.
+- 4 species name tests covering common-name lookup and display.
 - 3 cleanup tests covering protection of manually confirmed captures.
 - 3 detector geometry tests covering rotation, the preview area, and input validation.
 
@@ -322,7 +324,7 @@ Unit tests and static JavaScript checks do not replace live browser, HTTP, camer
 
 ```bash
 cd /home/pi/catcam
-python3 -m unittest -v test_catcam_activity.py test_catcam_species.py test_catcam_gallery.py test_catcam_cleanup_override.py test_preview_geometry.py
+python3 -m unittest -v test_catcam_activity.py test_catcam_species.py test_catcam_gallery.py test_catcam_cleanup_override.py test_preview_geometry.py test_catcam_names.py
 python3 -m py_compile wildlife_camera.py bird_detection.py catcam_local_ai.py catcam_stats.py catcam_activity.py catcam_gallery.py catcam_cleanup.py catcam_advanced.py
 curl -sS http://192.168.1.201:8080/api/status
 curl -sS 'http://192.168.1.201:8080/api/gallery?mode=bird&page=1'

@@ -20,11 +20,13 @@ Select any thumbnail to open that photo, or **Open burst →** to see the whole 
 !!! note "Why are fewer than six photos shown?"
     Cleanup can remove photos from old non-bird bursts. A card only shows photos that are still available on disk.
 
+Species are shown as the common name followed by the scientific name, for example **Tufted Titmouse (Baeolophus bicolor)**. This applies to bird type lists, AI estimates, and Discord alerts.
+
 ## Filters
 
 | Filter | What it does |
 | --- | --- |
-| **Show** | **All bursts**, **Birds only**, or **No birds**. |
+| **Show** | **All bursts**, **Birds only**, or **No birds**. **No birds** also lists bursts with a classification error. |
 | **Bird type** | Limits results to one bird type. Broad types such as Cardinal include more specific types. |
 | **From date / To date** | Limits results to a date range. |
 | **From hour / To hour** | Limits results to a time of day in the configured timezone. Choose **both** hours or **neither**. |
@@ -102,7 +104,7 @@ If you confirmed the wrong bird, press **Remove confirmation**. The AI estimate 
 | **Bird** | At least one photo was classified as containing a bird. |
 | **No bird detected** | All checked photos were classified as non-bird. |
 | **Pending classification** | The burst is saved but detection has not finished. |
-| **Classification error** | The detection service could not complete. The event is kept and is not silently retried with another engine. |
+| **Classification error** | The detection service could not complete. The event is kept and is not silently retried with another engine. It is listed under **All bursts** and **No birds**. |
 | **Unclassified** | An older event with no stored classification result. |
 | **AIY estimate** | A species guess from the Local AI service. Not confirmed. |
 | **✓ Confirmed species** | A person reviewed the photos and confirmed the species. |

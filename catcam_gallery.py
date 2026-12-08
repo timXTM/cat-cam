@@ -163,7 +163,8 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
         bird = bird_map.get(folder)
         if mode == 'bird' and not bird:
             continue
-        if mode == 'no_bird' and classification != 'no_bird':
+        # Failed classifications are listed with No birds so they are not hidden.
+        if mode == 'no_bird' and classification not in ('no_bird', 'error'):
             continue
         if bird_type and not bird:
             continue
