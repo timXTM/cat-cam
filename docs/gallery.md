@@ -80,7 +80,7 @@ Select a photo to open the viewer.
 
 - Use **‹** and **›** to move between photos.
 - On a keyboard, use the **left** and **right arrow** keys.
-- Press **Esc** or **✕ Close** to return to the grid.
+- Press **Esc** or **✕ Close** to close the viewer. If you opened the photo from a thumbnail in the Gallery, you return to the Gallery; if you opened it on the burst page, you stay on the burst page.
 - **Open original ↗** opens the full-resolution JPEG in a new tab. Use your browser's save command to keep a copy.
 
 The viewer also shows the detection metadata for the selected photo, including any species estimate or confirmation.
