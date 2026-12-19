@@ -113,12 +113,14 @@ Runs detection on a separate Raspberry Pi 4 on your network. Local AI requests d
 
 Local AI looks for birds in everything visible in the live preview. The motion area (ROI) on the Dashboard only decides when movement starts a burst. A bird anywhere in the preview view counts, even away from the feeder.
 
+If no bird is found but something that looks like an animal is, such as a squirrel, the burst is kept as **Other animal**. This is automatic and has no setting.
+
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **Pi 4 IP address** | `192.168.1.75` | Must be a valid IP address. |
 | **Pi 4 service port** | `8765` | 1–65535. |
 | **Photo folder path on Pi 4** | `/mnt/494USB/CatCam Wildlife` | Absolute path **on the Pi 4**, not on the camera. |
-| **YOLO confidence threshold** | 0.25 | 0.05–0.95. Higher values require stronger confidence. |
+| **YOLO confidence threshold** | 0.25 | 0.05–0.95. Higher values require stronger confidence for a **bird**. It does not change the fixed rules for **Other animal**. |
 | **Identify species with AIY Birds** | On | Adds a species estimate after a bird is detected. Estimates are not confirmations. |
 | **Processing timeout (seconds)** | 120 | 15–300. How long to wait for the Pi 4. |
 
@@ -132,7 +134,7 @@ Local AI looks for birds in everything visible in the live preview. The motion a
 | **First photo checked by Google Vision** | Photo 1 | Checks that photo first, then wraps through the other five and stops at the first bird. |
 | **Enable Discord notifications** | On | Sends bird-positive bursts to Discord. Also requires the Pi-side Discord toggle and a configured webhook. |
 
-Discord alerts are **bird-only**. Non-bird bursts are never sent. The webhook credential is stored on the Pi and is not shown in the web interface.
+Discord alerts are **bird-only**. Non-bird and **Other animal** bursts are never sent. The webhook credential is stored on the Pi and is not shown in the web interface.
 
 ## Storage & cleanup
 
@@ -148,12 +150,12 @@ Cleanup is deliberately cautious. It only deletes a burst when **all** of these 
 
 - The burst has six photos.
 - Classification is complete.
-- The result is non-bird.
+- The result is non-bird. Bursts kept as **Other animal** are never deleted.
 - The burst is older than the retention period.
 - It has not been manually confirmed as a bird.
 
 !!! warning "Lowering retention is immediate"
-    If you lower the retention period, existing non-bird events can become eligible on the next cleanup check. Bird events and manually confirmed birds are never removed by this cleanup.
+    If you lower the retention period, existing non-bird events can become eligible on the next cleanup check. Bird events, **Other animal** bursts, and manually confirmed birds are never removed by this cleanup.
 
 ## Thumbnails & live preview
 

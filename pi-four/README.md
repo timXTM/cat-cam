@@ -10,10 +10,25 @@ server for the Raspberry Pi Zero W camera.
 1. The Pi Zero detects motion and captures a burst of six photographs.
 2. Syncthing synchronizes the photographs to the Pi 4.
 3. The Pi Zero sends a detection request to the Pi 4 over the local network.
-4. The Pi 4 uses YOLOv4-tiny to detect birds.
+4. The Pi 4 uses YOLOv4-tiny to detect birds. If a burst has no bird but a
+   likely other animal (for example a squirrel), it is returned as `animal`.
 5. The AIY Birds model attempts to identify the bird species.
 6. Results are returned to the Pi Zero for classification, statistics,
    gallery display, and Discord notifications.
+
+## Result types
+
+`POST /detect` returns one of:
+
+| `classification` | Meaning |
+| --- | --- |
+| `bird` | YOLO found a bird at or above `confidence`. Includes `photo`, `yolo_confidence`, and (if enabled) `species` and `species_score`. |
+| `animal` | No bird, but all six photos were checked and one had a `cat`, `dog`, `bear` or `teddy bear` hit at 0.30 or higher, or a bird hit from 0.20 up to the bird threshold. Includes `photo`, `animal_label` and `animal_confidence`. |
+| `no_bird` | Nothing qualified. |
+
+COCO has no squirrel class, so `animal` is a heuristic for "something furry
+was at the feeder". YOLO runs at a 0.10 floor and filters per class; the
+thresholds are constants at the top of `detect_and_identify.py`.
 
 The Pi 4 does not receive image data directly through the API.
 It reads photographs from its locally synchronized directory.

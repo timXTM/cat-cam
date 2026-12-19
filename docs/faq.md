@@ -42,7 +42,11 @@ Because the six photos belong to one visit. Counting photos would make a single 
 
 ### What happens to photos without a bird?
 
-They are kept for a while, then removed by automatic cleanup. The default retention is **24 hours**. Only fully classified, non-bird bursts are eligible. Bird bursts and confirmed birds are never removed by cleanup.
+They are kept for a while, then removed by automatic cleanup. The default retention is **24 hours**. Only fully classified, non-bird bursts are eligible. Bird bursts, confirmed birds, and bursts kept as **Other animal** are never removed by cleanup.
+
+### Does CatCam keep photos of squirrels?
+
+Usually, yes. With Local AI, a burst with no bird but a likely animal is kept as **Other animal**. It is not deleted by cleanup and does not send a Discord alert. CatCam cannot name the animal, and a few squirrel frames may still be missed and treated as **No bird**. Find these bursts with **Show → Other animals** in the [Gallery](gallery.md#filters).
 
 ### Can I delete a photo or burst myself?
 
@@ -78,7 +82,7 @@ Motion detection and photos need light. In darkness, the camera may not see enou
 
 ### Why do I get motion events with no bird?
 
-Common causes are wind, leaves, rain, insects, squirrels, people, or a shadow. Shrink the ROI to the feeder, raise the motion threshold, and review a few bursts to see what is triggering them.
+Common causes are wind, leaves, rain, insects, squirrels (which are kept as **Other animal**), people, or a shadow. Shrink the ROI to the feeder, raise the motion threshold, and review a few bursts to see what is triggering them.
 
 ### Why did the camera miss a bird?
 

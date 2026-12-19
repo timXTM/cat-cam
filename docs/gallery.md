@@ -11,7 +11,7 @@ Open it from the header: **Gallery**.
 Each card is one burst. The heading shows:
 
 - The **date** and **time** of the burst.
-- The **bird type** when one is known, or a result such as **No bird detected**, **Pending classification**, **Classification error**, or **Unclassified**.
+- The **bird type** when one is known, or a result such as **Other animal**, **No bird detected**, **Pending classification**, **Classification error**, or **Unclassified**.
 - How many **available photos** the burst still has.
 - A detection note, such as **Google Vision bird classification**, **AIY estimate: Northern Cardinal · 82.0% confidence · Unreviewed**, or **✓ Confirmed species**.
 
@@ -26,7 +26,7 @@ Species are shown as the common name followed by the scientific name, for exampl
 
 | Filter | What it does |
 | --- | --- |
-| **Show** | **All bursts**, **Birds only**, **Needs review** (bird bursts without a confirmed species), or **No birds**. **No birds** also lists bursts with a classification error. |
+| **Show** | **All bursts**, **Birds only**, **Needs review** (bird bursts without a confirmed species), **Other animals**, or **No birds**. **Other animals** lists bursts kept because a non-bird animal, such as a squirrel, was seen. **No birds** also lists bursts with a classification error. |
 | **Bird type** | Limits results to one bird type. Broad types such as Cardinal include more specific types. |
 | **From date / To date** | Limits results to a date range. |
 | **From hour / To hour** | Limits results to a time of day in the configured timezone. Choose **both** hours or **neither**. |
@@ -59,7 +59,7 @@ Each burst card has its own species controls, so you do not need to open the bur
 
 The card updates in place. Under **Needs review**, a burst you just confirmed stays on screen so you can correct it, and drops off the next time the list is loaded.
 
-Confirming a burst marked **No bird detected** records it as a bird and protects it from cleanup.
+Confirming a burst marked **No bird detected** or **Other animal** records it as a bird and protects it from cleanup.
 
 ## Open a burst
 
@@ -115,7 +115,8 @@ If you confirmed the wrong bird, press **Remove confirmation**. The AI estimate 
 | Label | Meaning |
 | --- | --- |
 | **Bird** | At least one photo was classified as containing a bird. |
-| **No bird detected** | All checked photos were classified as non-bird. |
+| **Other animal** | No bird was found, but a likely animal (for example a squirrel) was. All six photos are kept and no Discord alert is sent. The photo with the best guess is marked, for example `Possible animal: bear`. CatCam does not know which animal it is, so the guess may be wrong. |
+| **No bird detected** | All checked photos were classified as non-bird and non-animal. |
 | **Pending classification** | The burst is saved but detection has not finished. |
 | **Classification error** | The detection service could not complete. The event is kept and is not silently retried with another engine. It is listed under **All bursts** and **No birds**. |
 | **Unclassified** | An older event with no stored classification result. |
@@ -133,7 +134,7 @@ If you confirmed the wrong bird, press **Remove confirmation**. The AI estimate 
 There is no delete button in the Gallery. Cleanup runs automatically according to [Storage & cleanup](settings.md#storage-cleanup):
 
 - Only fully classified, non-bird bursts are removed.
-- Bird bursts and manually confirmed birds are preserved.
+- Bird bursts, manually confirmed birds, and **Other animal** bursts are preserved.
 - The retention period defaults to 24 hours.
 
 If disk space is a concern, lower the retention period in Settings. If you want to keep more non-bird bursts, raise it or turn cleanup off.
