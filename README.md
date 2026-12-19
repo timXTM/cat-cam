@@ -79,6 +79,7 @@ The case is part of the physical build; its printable design files are not inclu
 | `wildlife_camera.py` | Camera acquisition, ROI motion, six-photo capture, background workers, web server, Discord |
 | `bird_detection.py` | Google Cloud Vision integration and bird-label detection |
 | `catcam_local_ai.py` | Authenticated Pi 4 detection client; no silent Vision fallback |
+| `pi-four/clip_check.py`, `pi-four/clip_logic.py`, `scripts/build_clip_assets.py`, `scripts/clip_shadow_report.py` | Optional CLIP second opinion for birds, squirrels and species suggestions (shadow mode first); see [`pi-four/README.md`](pi-four/README.md#clip-second-opinion) |
 | `pi-four/preview_geometry.py`, `pi-four/identify.py` | Locates the preview view within saved photos; AIY species identification |
 | `catcam_advanced.py` | Validation and persistence of advanced settings |
 | `catcam_stats.py` | SQLite schema, events, photo detections, Vision usage, species confirmation |
@@ -102,6 +103,7 @@ The case is part of the physical build; its printable design files are not inclu
 | `requirements.txt` | Python dependency notes |
 | `test_catcam_activity.py` | Bird Activity analytics and identification tests |
 | `test_catcam_species.py` | Species catalog and manual confirmation tests |
+| `test_clip_logic.py` | CLIP scoring and decision logic (skipped where numpy/Pillow are missing) |
 | `test_catcam_gallery.py`, `test_catcam_cleanup_override.py` | Gallery filtering/pagination and cleanup-protection tests |
 | `test_preview_geometry.py` | Detector crop geometry and input validation tests |
 | `install_catcam_bird_activity.py`, `install_catcam_bird_type_gallery.py` | Older installation/migration helpers, not the standard update path |

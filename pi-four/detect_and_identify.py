@@ -30,6 +30,26 @@ DETECT_FLOOR = 0.10
 
 def analyze_burst(folder, photo_base=None, confidence=0.25, identify_species=True,
                   rotation=DEFAULT_ROTATION, preview_crop=DEFAULT_PREVIEW_CROP):
+    """YOLO detection, plus the optional CLIP second opinion (see clip_check.py)."""
+    result = _analyze_with_yolo(folder, photo_base, confidence, identify_species,
+                                rotation, preview_crop)
+    try:
+        import clip_check
+        run_mode = clip_check.mode()
+        if run_mode != "off":
+            base = Path(photo_base) if photo_base is not None else BASE
+            scan = clip_check.scan(base / folder, result, rotation, preview_crop)
+            if scan:
+                clip_check.log_shadow(folder, result, scan, run_mode)
+                import clip_logic
+                result = clip_logic.merge(result, scan, run_mode)
+    except Exception as exc:  # CLIP is an extra: it must never break detection
+        print(f"CLIP second opinion skipped: {exc}", flush=True)
+    return result
+
+
+def _analyze_with_yolo(folder, photo_base=None, confidence=0.25, identify_species=True,
+                       rotation=DEFAULT_ROTATION, preview_crop=DEFAULT_PREVIEW_CROP):
     base = Path(photo_base) if photo_base is not None else BASE
     directory = base / folder
 

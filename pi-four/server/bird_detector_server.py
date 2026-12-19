@@ -171,6 +171,8 @@ if __name__ == '__main__':
     token = TOKEN_FILE.read_text().strip()
     if len(token) < 32:
         raise SystemExit('API token missing or too short')
+    # Detection is background work: stay behind Pi-hole, Syncthing and the like.
+    os.nice(10)
     server = ThreadingHTTPServer((BIND, PORT), Handler)
     server.api_token = token
     print(f'CatCam Local AI listening on {BIND}:{PORT}', flush=True)
