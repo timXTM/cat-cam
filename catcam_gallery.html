@@ -21,7 +21,7 @@
 </head><body><div class="shell"><header id="catcam-header" class="catcam-shared-header"></header>
 <script src="/catcam_header.js"></script>
 <h1>Capture Gallery</h1><p class="sub">Browse historical capture bursts, including birds and non-birds. Each burst shows its available photographs. Photos deleted by retention cleanup cannot be displayed. Unclassified historical bursts appear under All bursts. Confirm a species on any burst here; <strong>Needs review</strong> lists bird bursts you have not confirmed.</p>
-<div class="toolbar"><label>Show<select id="mode"><option value="all">All bursts</option><option value="bird">Birds only</option><option value="review">Needs review</option><option value="no_bird">No birds</option></select></label><label>Bird type<select id="type"><option value="">All bird types</option></select></label><label>From date<input id="start" type="date"></label><label>To date<input id="end" type="date"></label><label>From hour (selected timezone)<select id="fromHour"><option value="">All hours</option></select></label><label>To hour (selected timezone)<select id="toHour"><option value="">All hours</option></select></label><label>Sort<select id="order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label><button id="apply">Apply filters</button><span id="status" class="status" role="status">Loading…</span></div>
+<div class="toolbar"><label>Show<select id="mode"><option value="all">All bursts</option><option value="bird">Birds only</option><option value="review">Needs review</option><option value="animal">Other animals</option><option value="no_bird">No birds</option></select></label><label>Bird type<select id="type"><option value="">All bird types</option></select></label><label>From date<input id="start" type="date"></label><label>To date<input id="end" type="date"></label><label>From hour (selected timezone)<select id="fromHour"><option value="">All hours</option></select></label><label>To hour (selected timezone)<select id="toHour"><option value="">All hours</option></select></label><label>Sort<select id="order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label><button id="apply">Apply filters</button><span id="status" class="status" role="status">Loading…</span></div>
 <div id="bursts"></div><div class="foot"><button id="more" class="more" hidden>Show more captures</button></div></div>
 <script>
 'use strict';
@@ -57,7 +57,7 @@ function fillSpecies(select,chosen){
 }
 
 function titleText(e){
-  const result={'no_bird':'No bird detected','pending':'Pending classification','error':'Classification error'}[e.classification]||'Unclassified';
+  const result={'animal':'Other animal','no_bird':'No bird detected','pending':'Pending classification','error':'Classification error'}[e.classification]||'Unclassified';
   return e.date+' '+e.event.replaceAll('-',':')+' · '+(formatCatcamSpecies(e.confirmed_species||e.bird_type)||(e.classification==='bird'?'Bird':result));
 }
 function detailText(e){
@@ -231,7 +231,7 @@ async function restore(){
 }
 
 $('apply').addEventListener('click',()=>load(true));
-$('mode').addEventListener('change',()=>{if($('mode').value==='no_bird')$('type').value='';load(true)});
+$('mode').addEventListener('change',()=>{if(['no_bird','animal'].includes($('mode').value))$('type').value='';load(true)});
 $('type').addEventListener('change',()=>{if($('type').value&&$('mode').value!=='review')$('mode').value='bird';load(true)});
 $('more').addEventListener('click',()=>load());
 for(const [key,id] of [['mode','mode'],['bird_type','type'],['start','start'],['end','end'],['start_hour','fromHour'],['end_hour','toHour'],['order','order']]){const v=params.get(key);if(v!==null){if(id==='type')$('type').add(new Option(formatCatcamSpecies(v),v));$(id).value=v}}

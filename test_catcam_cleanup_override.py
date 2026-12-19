@@ -130,6 +130,13 @@ class CleanupOverrideTests(unittest.TestCase):
 
         self.assertEqual(deleted, 1)
 
+    def test_animal_burst_is_never_deleted(self):
+        event_id, folder, photos = self.make_event("11-30-00", classification="animal")
+
+        self.assertEqual(catcam_cleanup.eligible_events(), [])
+        self.assertEqual(catcam_cleanup.cleanup_once(), 0)
+        self.assertTrue(all(photo.exists() for photo in photos))
+
     def test_stale_cleanup_list_cannot_delete_confirmed_bird(self):
         event_id, folder, photos = self.make_event("12-00-00")
 

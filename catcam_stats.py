@@ -148,6 +148,7 @@ def get_statistics():
         "manual_triggers": 0,
         "bird_bursts": 0,
         "no_bird_bursts": 0,
+        "animal_bursts": 0,
         "pending_bursts": 0,
         "discord_notifications": 0,
         "deleted_bursts": 0,
@@ -165,6 +166,8 @@ def get_statistics():
             stats["bird_bursts"] += 1
         elif classification == "no_bird":
             stats["no_bird_bursts"] += 1
+        elif classification == "animal":
+            stats["animal_bursts"] += 1
         else:
             stats["pending_bursts"] += 1
 
@@ -258,7 +261,8 @@ def get_dashboard_data(limit=10):
                 COALESCE(SUM(CASE WHEN trigger_source='manual' THEN 1 ELSE 0 END),0) AS manual_triggers,
                 COALESCE(SUM(CASE WHEN classification='bird' THEN 1 ELSE 0 END),0) AS bird_bursts,
                 COALESCE(SUM(CASE WHEN classification='no_bird' THEN 1 ELSE 0 END),0) AS no_bird_bursts,
-                COALESCE(SUM(CASE WHEN classification NOT IN ('bird','no_bird') OR classification IS NULL THEN 1 ELSE 0 END),0) AS pending_bursts,
+                COALESCE(SUM(CASE WHEN classification='animal' THEN 1 ELSE 0 END),0) AS animal_bursts,
+                COALESCE(SUM(CASE WHEN classification NOT IN ('bird','no_bird','animal') OR classification IS NULL THEN 1 ELSE 0 END),0) AS pending_bursts,
                 COALESCE(SUM(COALESCE(bird_photo_count,0)),0) AS bird_photos,
                 COALESCE(SUM(COALESCE(discord_sent,0)),0) AS discord_notifications,
                 COALESCE(SUM(COALESCE(deleted,0)),0) AS deleted_bursts

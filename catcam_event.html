@@ -135,6 +135,8 @@ if(detection.classification==='bird' && detection.confirmed_species &&
   burstSummary.textContent=`🐦 Bird detected in photo ${detection.first_bird_photo||'?'} · ${source}. `+
     (chosen?`${status}: ${chosen}${detection.confirmed_species?'':score}. `:'Species not identified. ')+
     (detection.detection_engine==='google_vision'&&labels.length?'Google Vision labels: '+labels.join(', ')+'.':'');
+}else if(detection.classification==='animal'){
+  burstSummary.textContent='🐾 No bird, but an animal was detected (possibly a squirrel). All six photos are kept.';
 }else if(detection.classification==='no_bird'){
   burstSummary.textContent='No bird detected. All six photos were analyzed.';
 }else{
@@ -344,7 +346,8 @@ photos.forEach((photo,index)=>{const button=document.createElement('button');but
   if(result?.bird_detected){
     detail.textContent=photoDescription(photo);
   }else if(result?.checked){
-    detail.textContent='Checked · No bird detected';
+    const guess=detection.classification==='animal'&&result.labels?.length?result.labels.join(', ')+' · ':'';
+    detail.textContent='Checked · '+guess+(guess?'':'No bird detected');
   }else if(detection.classification==='bird'){
     detail.textContent='Not analyzed · Burst preserved';
   }else{

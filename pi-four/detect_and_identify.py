@@ -18,6 +18,16 @@ YOLO_MODELS = Path.home() / "bird-detector" / "models"
 AIY_MODEL = "/mnt/494USB/bird-models/aiy_birds_v1.tflite"
 AIY_LABELS = "/mnt/494USB/bird-models/bird-labels.txt"
 
+# COCO has no squirrel class, but squirrels at the feeder are usually reported
+# as one of these. A burst with no bird but one of these hits is kept as an
+# "animal" burst instead of being treated as empty (and auto-deleted).
+ANIMAL_CLASSES = ("cat", "dog", "bear", "teddy bear")
+ANIMAL_CONFIDENCE = 0.30
+# A bird hit below the bird threshold is also worth keeping.
+WEAK_BIRD_CONFIDENCE = 0.20
+# YOLO always runs at this floor; hits are then filtered per class.
+DETECT_FLOOR = 0.10
+
 def analyze_burst(folder, photo_base=None, confidence=0.25, identify_species=True,
                   rotation=DEFAULT_ROTATION, preview_crop=DEFAULT_PREVIEW_CROP):
     base = Path(photo_base) if photo_base is not None else BASE
@@ -30,6 +40,7 @@ def analyze_burst(folder, photo_base=None, confidence=0.25, identify_species=Tru
         labels = [line.strip() for line in f]
 
     bird_id = labels.index("bird")
+    animal_ids = {labels.index(name): name for name in ANIMAL_CLASSES}
 
     yolo = cv2.dnn_DetectionModel(
         str(YOLO_MODELS / "yolov4-tiny.weights"),
@@ -43,6 +54,7 @@ def analyze_burst(folder, photo_base=None, confidence=0.25, identify_species=Tru
 
     start = time.time()
     photos_checked = 0
+    best_animal = None  # (confidence, label, photo name)
 
     # Only the six burst photos: Syncthing may briefly expose temporary JPEGs.
     for photo in (directory / f"{n:02d}.jpg" for n in range(1, 7)):
@@ -62,22 +74,29 @@ def analyze_burst(folder, photo_base=None, confidence=0.25, identify_species=Tru
 
         classes, confidences, boxes = yolo.detect(
             frame,
-            confThreshold=float(confidence),
+            confThreshold=min(float(confidence), DETECT_FLOOR),
             nmsThreshold=0.4
         )
 
-        birds = [
-            float(conf)
-            for cls, conf in zip(
-                np.asarray(classes).flatten(),
-                np.asarray(confidences).flatten()
-            )
-            if int(cls) == bird_id
-        ]
+        hits = list(zip(
+            (int(c) for c in np.asarray(classes).flatten()),
+            (float(c) for c in np.asarray(confidences).flatten())
+        ))
+        birds = [conf for cls, conf in hits
+                 if cls == bird_id and conf >= float(confidence)]
 
         if not birds:
+            # Not a bird: remember the strongest non-bird animal candidate.
+            for cls, conf in hits:
+                if cls in animal_ids and conf >= ANIMAL_CONFIDENCE:
+                    label = animal_ids[cls]
+                elif cls == bird_id and conf >= WEAK_BIRD_CONFIDENCE:
+                    label = "weak bird"
+                else:
+                    continue
+                if best_animal is None or conf > best_animal[0]:
+                    best_animal = (conf, label, photo.name)
             continue
-
 
         # YOLO found a bird. Run AIY only when enabled.
         if not identify_species:
@@ -112,6 +131,18 @@ def analyze_burst(folder, photo_base=None, confidence=0.25, identify_species=Tru
             "yolo_confidence": round(max(birds), 4),
             "species": identification["species"],
             "species_score": identification["species_score"],
+            "elapsed_seconds": round(time.time() - start, 2),
+        }
+
+    if best_animal is not None:
+        conf, label, name = best_animal
+        return {
+            "classification": "animal",
+            "photo": name,
+            "photos_checked": photos_checked,
+            "animal_label": label,
+            "animal_confidence": round(conf, 4),
+            "species": None,
             "elapsed_seconds": round(time.time() - start, 2),
         }
 

@@ -87,6 +87,16 @@ class GalleryTests(unittest.TestCase):
         self.assertEqual([(e['event'], e['classification']) for e in result['events']],
                          [('08-00-00', 'error'), ('07-00-00', 'no_bird')])
 
+    def test_animal_filter_lists_only_animal_bursts(self):
+        self.folder('06-00-00', classification='bird')
+        self.folder('07-00-00', classification='no_bird')
+        self.folder('08-00-00', classification='animal')
+        animals = catcam_gallery.gallery(mode='animal')
+        self.assertEqual([(e['event'], e['classification']) for e in animals['events']],
+                         [('08-00-00', 'animal')])
+        self.assertNotIn('08-00-00', [e['event'] for e in catcam_gallery.gallery(mode='no_bird')['events']])
+        self.assertIn('08-00-00', [e['event'] for e in catcam_gallery.gallery(mode='all')['events']])
+
     def test_review_lists_only_unconfirmed_birds(self):
         done = self.folder('06-00-00', classification='bird')
         self.folder('07-00-00', classification='bird')

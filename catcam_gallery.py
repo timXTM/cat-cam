@@ -185,6 +185,8 @@ def _find_matches(mode, bird_type, start, end, start_hour, end_hour, order):
             folders = [f for f in folders if candidates[f][0] in ('no_bird', 'error')]
     elif mode == 'no_bird':
         folders = [f for f, row in candidates.items() if row[0] in ('no_bird', 'error')]
+    elif mode == 'animal':
+        folders = [f for f, row in candidates.items() if row[0] == 'animal']
     else:
         # Only All bursts can contain historical folders lacking a database row.
         legacy = _archive_snapshot(frozenset(candidates))
@@ -229,7 +231,7 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
     for key in (after, only):
         if key and not re.fullmatch(r'\d{4}-\d{2}-\d{2}/\d{2}-\d{2}-\d{2}', key):
             raise ValueError('Invalid burst reference')
-    if mode not in ('all', 'bird', 'no_bird', 'review'):
+    if mode not in ('all', 'bird', 'no_bird', 'review', 'animal'):
         raise ValueError('Invalid mode')
     if order not in ('newest', 'oldest'):
         raise ValueError('Invalid order')

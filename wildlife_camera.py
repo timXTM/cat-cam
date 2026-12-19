@@ -1241,7 +1241,8 @@ def bird_detection_worker():
                             preview_crop=PREVIEW_CROP)
                         outcome = result['classification']
                         photo_name = result.get('photo')
-                        first_bird_photo = int(Path(photo_name).stem) if photo_name else None
+                        first_bird_photo = int(Path(photo_name).stem) if photo_name and outcome == 'bird' else None
+                        animal_label = result.get('animal_label') if outcome == 'animal' else None
                         species = result.get('species') if outcome == 'bird' else None
                         species_score = result.get('species_score') if outcome == 'bird' else None
                         if species_score is not None:
@@ -1255,7 +1256,7 @@ def bird_detection_worker():
                             or photos[checked_count - 1].name != photo_name
                         ):
                             raise ValueError('Local AI photo sequence mismatch')
-                        if outcome == 'no_bird' and checked_count != len(photos):
+                        if outcome in ('no_bird', 'animal') and checked_count != len(photos):
                             raise ValueError('Incomplete Local AI classification')
 
                         catcam_stats.save_photo_detections(event_id, [
@@ -1264,10 +1265,13 @@ def bird_detection_worker():
                                 'bird_detected': outcome == 'bird'
                                                  and photo.name == photo_name,
                                 'bird_confidence': (
-                                    result.get('yolo_confidence') or 0
+                                    (result.get('yolo_confidence') or 0) if outcome == 'bird'
+                                    else (result.get('animal_confidence') or 0)
                                 ) if photo.name == photo_name else 0,
+                                # An animal burst keeps its best guess on the photo that produced it.
                                 'bird_labels': (
-                                    [species] if species else []
+                                    [species] if species else
+                                    ['Possible animal: ' + animal_label] if animal_label else []
                                 ) if photo.name == photo_name else []
                             }
                             for photo in photos[:checked_count]
@@ -1339,9 +1343,9 @@ def bird_detection_worker():
                 else:
                     catcam_stats.update_event(event_id, classification='error', error='Unknown detection engine')
                     continue
-                if outcome == 'no_bird':
+                if outcome in ('no_bird', 'animal'):
                     catcam_stats.update_event(event_id, discord_status='not_needed')
-                    print(f'Event {event_id}: Discord skipped (no birds)', flush=True)
+                    print(f'Event {event_id}: Discord skipped ({"other animal" if outcome == "animal" else "no birds"})', flush=True)
                     continue
 
             # A bird-positive burst is preserved in full; send all six original photos.
