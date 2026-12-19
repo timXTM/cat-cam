@@ -74,7 +74,7 @@
 <div class="page-head"><div><h1 id="title">Capture details</h1><p>Six-photo burst · Select a photo to enlarge it</p></div><span class="pill" id="photoCount"></span></div>
 <div class="burst-detection" id="burstDetection" role="status"></div>
 <section class="species-editor" id="speciesEditor" hidden>
-  <h2>Manually confirm bird species</h2>
+  <h2>Manually confirm species (bird or squirrel)</h2>
   <p class="hint" id="speciesHint">AI species predictions are estimates until you confirm them.</p>
   <div class="fields"><select id="speciesName" aria-label="Confirmed species name">
     <option value="">Select a species…</option>
@@ -135,6 +135,11 @@ if(detection.classification==='bird' && detection.confirmed_species &&
   burstSummary.textContent=`🐦 Bird detected in photo ${detection.first_bird_photo||'?'} · ${source}. `+
     (chosen?`${status}: ${chosen}${detection.confirmed_species?'':score}. `:'Species not identified. ')+
     (detection.detection_engine==='google_vision'&&labels.length?'Google Vision labels: '+labels.join(', ')+'.':'');
+}else if(detection.classification==='animal'&&detection.confirmed_species){
+  burstSummary.textContent='🐾 Other animal · Manually confirmed: '+formatCatcamSpecies(detection.confirmed_species)+
+    (detection.original_ai_classification&&detection.original_ai_classification!=='animal'?' · Original AI result: '+detection.original_ai_classification:'');
+}else if(detection.classification==='animal'){
+  burstSummary.textContent='🐾 No bird, but an animal was detected (possibly a squirrel). All six photos are kept.';
 }else if(detection.classification==='no_bird'){
   burstSummary.textContent='No bird detected. All six photos were analyzed.';
 }else{
@@ -344,7 +349,8 @@ photos.forEach((photo,index)=>{const button=document.createElement('button');but
   if(result?.bird_detected){
     detail.textContent=photoDescription(photo);
   }else if(result?.checked){
-    detail.textContent='Checked · No bird detected';
+    const guess=detection.classification==='animal'&&result.labels?.length?result.labels.join(', ')+' · ':'';
+    detail.textContent='Checked · '+guess+(guess?'':'No bird detected');
   }else if(detection.classification==='bird'){
     detail.textContent='Not analyzed · Burst preserved';
   }else{
@@ -381,11 +387,14 @@ if(true){
      name.value=match?match.value:'';
    }
 
-   function addSpeciesOption(value,label){
+   const birdGroup=document.createElement('optgroup');birdGroup.label='Birds';
+   const animalGroup=document.createElement('optgroup');animalGroup.label='Other animals (squirrels)';
+   name.append(birdGroup,animalGroup);
+   function addSpeciesOption(value,label,group){
      const option=document.createElement('option');
      option.value=value;
      option.textContent=label;
-     name.appendChild(option);
+     (group==='animal'?animalGroup:birdGroup).appendChild(option);
    }
    const confirmButton=document.getElementById('confirmSpecies');
    confirmButton.disabled=true;
@@ -403,7 +412,7 @@ if(true){
          const display=speciesDisplayOptions.find(
            item=>item.value.toLowerCase()===species.toLowerCase()
          );
-         addSpeciesOption(species,display?display.label:species);
+         addSpeciesOption(species,display?display.label:species,display?.group);
        }
 
        // Prefer a saved manual confirmation; otherwise preselect
@@ -518,7 +527,12 @@ if(true){
         detection.ai_common_name||detection.ai_species);
       message.textContent=data.confirmed_species?'✓ Species confirmed: '+formatCatcamSpecies(data.confirmed_species):'Confirmation removed. AIY estimate retained.';
       document.getElementById('speciesHint').textContent=data.confirmed_species?'Manually confirmed: '+formatCatcamSpecies(data.confirmed_species):'Not manually confirmed.';
-      if(data.confirmed_species){
+      if(data.confirmed_species&&data.classification==='animal'){
+        burstSummary.textContent='🐾 Other animal · Manually confirmed: '+formatCatcamSpecies(data.confirmed_species)+
+          (data.original_ai_classification!=='animal'?' · Original AI result: '+data.original_ai_classification:'');
+      }else if(data.classification==='animal'){
+        burstSummary.textContent='🐾 No bird, but an animal was detected (possibly a squirrel). All six photos are kept.';
+      }else if(data.confirmed_species){
         const missed=data.original_ai_classification!=='bird';
         burstSummary.textContent='🐦 Bird · Manually confirmed: '+
           formatCatcamSpecies(data.confirmed_species)+

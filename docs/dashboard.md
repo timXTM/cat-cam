@@ -12,7 +12,7 @@ The Dashboard is CatCam's home page. It shows the live camera, the controls you 
 | **Live camera** | The current view, the motion region, and the live motion readout. |
 | **Camera controls** | Manual capture, motion threshold, autofocus, and manual focus. |
 | **Recent activity** | The latest events with trigger, result, bird photo count, and Discord status. |
-| **Recent captures** | Thumbnails of the newest bursts, with an **All / Bird events / No bird** filter. |
+| **Recent captures** | Thumbnails of the newest bursts, with an **All / Bird events / Other animal / No bird** filter. |
 
 ## Statistics cards
 
@@ -20,7 +20,7 @@ The three cards at the top summarize the whole history:
 
 - **Total captures** — every burst, whether or not it contained a bird.
 - **Bird events** — bursts classified as bird-positive.
-- **Discord alerts** — bird bursts sent to Discord.
+- **Discord alerts** — bird and other-animal bursts sent to Discord.
 
 The **Recent activity** card shows the time it was last refreshed. Statistics refresh when the page loads.
 
@@ -127,7 +127,7 @@ The table lists the newest events:
 | --- | --- |
 | **Time** | When the burst was recorded, in the configured timezone. |
 | **Trigger** | `motion` or `manual`. |
-| **Result** | The classification result, such as `bird`, `no_bird`, `pending`, or `error`. |
+| **Result** | The classification result, such as `bird`, `animal`, `no_bird`, `pending`, or `error`. |
 | **Birds** | How many of the six photos contain a bird, for example `2 / 6`. |
 | **Discord** | Whether an alert was sent, skipped, or failed. |
 
@@ -139,7 +139,8 @@ The strip at the bottom shows thumbnails of recent bursts.
 
 - **All** — every recent burst.
 - **Bird events** — only bird-positive bursts.
-- **No bird** — only bursts without a bird.
+- **Other animal** — bursts with no bird but another animal, such as a squirrel. These photos are kept. A card shows the species once you confirm it.
+- **No bird** — only bursts without a bird or animal.
 
 Select a thumbnail to open the burst in the [Gallery detail view](gallery.md#open-a-burst). Use **View gallery →** for the full Gallery with date and bird-type filters.
 

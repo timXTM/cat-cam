@@ -148,6 +148,7 @@ def get_statistics():
         "manual_triggers": 0,
         "bird_bursts": 0,
         "no_bird_bursts": 0,
+        "animal_bursts": 0,
         "pending_bursts": 0,
         "discord_notifications": 0,
         "deleted_bursts": 0,
@@ -165,6 +166,8 @@ def get_statistics():
             stats["bird_bursts"] += 1
         elif classification == "no_bird":
             stats["no_bird_bursts"] += 1
+        elif classification == "animal":
+            stats["animal_bursts"] += 1
         else:
             stats["pending_bursts"] += 1
 
@@ -258,7 +261,8 @@ def get_dashboard_data(limit=10):
                 COALESCE(SUM(CASE WHEN trigger_source='manual' THEN 1 ELSE 0 END),0) AS manual_triggers,
                 COALESCE(SUM(CASE WHEN classification='bird' THEN 1 ELSE 0 END),0) AS bird_bursts,
                 COALESCE(SUM(CASE WHEN classification='no_bird' THEN 1 ELSE 0 END),0) AS no_bird_bursts,
-                COALESCE(SUM(CASE WHEN classification NOT IN ('bird','no_bird') OR classification IS NULL THEN 1 ELSE 0 END),0) AS pending_bursts,
+                COALESCE(SUM(CASE WHEN classification='animal' THEN 1 ELSE 0 END),0) AS animal_bursts,
+                COALESCE(SUM(CASE WHEN classification NOT IN ('bird','no_bird','animal') OR classification IS NULL THEN 1 ELSE 0 END),0) AS pending_bursts,
                 COALESCE(SUM(COALESCE(bird_photo_count,0)),0) AS bird_photos,
                 COALESCE(SUM(COALESCE(discord_sent,0)),0) AS discord_notifications,
                 COALESCE(SUM(COALESCE(deleted,0)),0) AS deleted_bursts
@@ -303,18 +307,23 @@ def get_species_options():
     for (name,) in rows:
         species[name.casefold()] = name
 
+    from catcam_species_names import animal_names
+    for name in animal_names():
+        species[name.casefold()] = name
+
     return sorted(species.values(), key=str.casefold)
 
 
 
 def get_species_display_options():
     """Return species identifiers and formatted labels for dropdowns."""
-    from catcam_species_names import format_species_name
+    from catcam_species_names import format_species_name, is_animal_species
 
     return [
         {
             "value": name,
-            "label": format_species_name(name)
+            "label": format_species_name(name),
+            "group": "animal" if is_animal_species(name) else "bird"
         }
         for name in get_species_options()
     ]
@@ -402,7 +411,10 @@ def set_confirmed_species(folder, species):
         if species is not None:
             if not previous_species:
                 original = classification
-            effective = 'bird'
+            # A squirrel or other animal is not a bird: it must not count in
+            # Bird Activity, and stays protected from cleanup by the species.
+            from catcam_species_names import is_animal_species
+            effective = 'animal' if is_animal_species(species) else 'bird'
             status = 'confirmed'
         else:
             effective = original if original is not None else classification

@@ -185,6 +185,8 @@ def _find_matches(mode, bird_type, start, end, start_hour, end_hour, order):
             folders = [f for f in folders if candidates[f][0] in ('no_bird', 'error')]
     elif mode == 'no_bird':
         folders = [f for f, row in candidates.items() if row[0] in ('no_bird', 'error')]
+    elif mode == 'animal':
+        folders = [f for f, row in candidates.items() if row[0] == 'animal']
     else:
         # Only All bursts can contain historical folders lacking a database row.
         legacy = _archive_snapshot(frozenset(candidates))
@@ -218,6 +220,24 @@ def _find_matches(mode, bird_type, start, end, start_hour, end_hour, order):
     return matches, types
 
 
+def _manual_species(folders):
+    """Confirmed species of non-bird bursts (for example a confirmed squirrel)."""
+    result = {}
+    db = Path(catcam_stats.DB_PATH)
+    if not folders or not db.is_file():
+        return result
+    marks = ','.join('?' * len(folders))
+    with closing(sqlite3.connect('file:' + str(db.resolve()) + '?mode=ro', uri=True, timeout=10)) as conn:
+        try:
+            rows = conn.execute(
+                'SELECT folder, confirmed_species, species_status FROM events '
+                'WHERE confirmed_species IS NOT NULL AND folder IN (%s)' % marks, folders)
+            result = {folder: (species, status) for folder, species, status in rows}
+        except sqlite3.OperationalError:
+            pass  # An older database without these columns has no confirmations.
+    return result
+
+
 def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour='', order='newest', page=1, page_size=20,
             after='', only=''):
     """List bursts. mode 'review' is bird bursts with no confirmed species.
@@ -229,7 +249,7 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
     for key in (after, only):
         if key and not re.fullmatch(r'\d{4}-\d{2}-\d{2}/\d{2}-\d{2}-\d{2}', key):
             raise ValueError('Invalid burst reference')
-    if mode not in ('all', 'bird', 'no_bird', 'review'):
+    if mode not in ('all', 'bird', 'no_bird', 'review', 'animal'):
         raise ValueError('Invalid mode')
     if order not in ('newest', 'oldest'):
         raise ValueError('Invalid order')
@@ -256,6 +276,7 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
         first = 0 if after else (page - 1) * page_size
         selected = matches[first:first + page_size]
         remaining = max(0, len(matches) - first - page_size)
+    manual = _manual_species([str(item[0]) for item in selected if not item[3]])
     events = []
     for burst, local, classification, bird, legacy_photos in selected:
         # Verify only the returned page's files. The capture worker and cleanup
@@ -272,8 +293,10 @@ def gallery(mode='all', bird_type='', start='', end='', start_hour='', end_hour=
             'ai_species': bird.get('ai_species') if bird else None,
             'ai_common_name': bird.get('ai_common_name') if bird else None,
             'ai_species_score': bird.get('ai_species_score') if bird else None,
-            'confirmed_species': bird.get('confirmed_species') if bird else None,
-            'species_status': bird.get('species_status') if bird else None,
+            'confirmed_species': (bird.get('confirmed_species') if bird
+                                  else manual.get(str(burst), (None, None))[0]),
+            'species_status': (bird.get('species_status') if bird
+                               else manual.get(str(burst), (None, None))[1]),
             'photos': photos})
     return {'events': events, 'total': total,
             'page': page, 'page_size': page_size, 'available_bird_types': types,

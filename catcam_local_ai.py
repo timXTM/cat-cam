@@ -37,10 +37,12 @@ def detect(event_dir, settings, rotation, preview_crop=None):
         result = response.json()
     except (requests.RequestException, ValueError) as exc:
         raise LocalAIError('Pi 4 detection request failed: {}'.format(exc)) from exc
-    if not isinstance(result, dict) or result.get('classification') not in ('bird','no_bird'):
+    if not isinstance(result, dict) or result.get('classification') not in ('bird','no_bird','animal'):
         raise LocalAIError('Pi 4 returned invalid classification')
-    if result['classification'] == 'bird':
+    if result['classification'] in ('bird', 'animal'):
         photo = result.get('photo')
         if not isinstance(photo, str) or photo not in ['{:02d}.jpg'.format(i) for i in range(1,7)]:
             raise LocalAIError('Pi 4 returned invalid bird photo')
+    if result['classification'] == 'animal' and not isinstance(result.get('animal_label'), str):
+        raise LocalAIError('Pi 4 returned an animal result without a label')
     return result

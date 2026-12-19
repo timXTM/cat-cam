@@ -78,7 +78,7 @@ Make one change at a time and watch **Recent activity** for a day.
 
 ## Birds visit, but there are no bird events
 
-1. **Check the result.** Open **Recent activity**. Does the burst say `no_bird`, `pending`, or `error`?
+1. **Check the result.** Open **Recent activity**. Does the burst say `bird`, `animal`, `no_bird`, `pending`, or `error`? `animal` means a squirrel or other animal was kept; it is not a bird.
 2. **Check the detection engine.** [Settings → Bird Detection Engine](settings.md#bird-detection-engine) must point to a working service.
 3. **Google Vision quota.** The card shows requests used this month. The budget is 900. If it is exhausted, wait for the new month or switch to Local AI.
 4. **Local AI is unreachable.** Confirm the Pi 4 is powered on, the IP address and port are correct, and the photo folder path exists on the Pi 4.
@@ -106,7 +106,7 @@ The usage card is visible when Google Vision is selected.
 
 1. **Both switches must be on.** Enable Discord in [Settings → Bird detection & notifications](settings.md#bird-detection-notifications), and make sure the Pi-side Discord option is also enabled.
 2. **The webhook must be configured on the Pi.** It is not editable in the web interface.
-3. **Only bird bursts are sent.** Non-bird bursts never generate an alert.
+3. **Only bird and animal bursts are sent.** Empty (**No bird**) bursts never generate an alert.
 4. **Check Recent activity.** The Discord column shows whether the alert was sent, skipped, or failed.
 5. **Check the Discord channel permissions.** The webhook may have been removed or the channel may have been deleted.
 
@@ -119,7 +119,7 @@ The usage card is visible when Google Vision is selected.
 
 ## A burst shows fewer than six photos
 
-Cleanup removes photos from old non-bird bursts. The card shows **available photos** only. Bird bursts and manually confirmed birds are preserved.
+Cleanup removes photos from old non-bird bursts. The card shows **available photos** only. Bird bursts, **Other animal** bursts, and manually confirmed birds are preserved.
 
 If a recent burst is missing photos, check free space on the camera and look for a **Classification error** on the event.
 
