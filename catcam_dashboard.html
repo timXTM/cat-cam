@@ -303,7 +303,7 @@ function makeCaptureCard(e){
     bird.textContent=description;
     info.append(bird);
   }else if(det.classification==='animal'){
-    const animal=document.createElement('span');animal.textContent='🐾 Other animal · photos kept';info.append(animal);
+    const animal=document.createElement('span');animal.textContent=det.confirmed_species?'🐾 '+formatCatcamSpecies(det.confirmed_species):'🐾 Other animal · photos kept';info.append(animal);
   }else if(det.classification==='no_bird'){
     const noBird=document.createElement('span');noBird.textContent='No bird detected';info.append(noBird);
   }else if(det.classification==='pending'||det.classification==='processing'||det.classification==='error'){

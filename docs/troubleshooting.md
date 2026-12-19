@@ -106,7 +106,7 @@ The usage card is visible when Google Vision is selected.
 
 1. **Both switches must be on.** Enable Discord in [Settings → Bird detection & notifications](settings.md#bird-detection-notifications), and make sure the Pi-side Discord option is also enabled.
 2. **The webhook must be configured on the Pi.** It is not editable in the web interface.
-3. **Only bird bursts are sent.** Non-bird bursts never generate an alert.
+3. **Only bird and animal bursts are sent.** Empty (**No bird**) bursts never generate an alert.
 4. **Check Recent activity.** The Discord column shows whether the alert was sent, skipped, or failed.
 5. **Check the Discord channel permissions.** The webhook may have been removed or the channel may have been deleted.
 

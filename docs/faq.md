@@ -46,7 +46,7 @@ They are kept for a while, then removed by automatic cleanup. The default retent
 
 ### Does CatCam keep photos of squirrels?
 
-Usually, yes. With Local AI, a burst with no bird but a likely animal is kept as **Other animal**. It is not deleted by cleanup and does not send a Discord alert. CatCam cannot name the animal, and a few squirrel frames may still be missed and treated as **No bird**. Find these bursts with **Show → Other animals** in the [Gallery](gallery.md#filters).
+Usually, yes. With Local AI, a burst with no bird but a likely animal is kept as **Other animal**. It is not deleted by cleanup, and a Discord alert is sent (marked as *no bird*). CatCam cannot name the animal; you can confirm a squirrel species yourself in the [Gallery](gallery.md#confirm-or-correct-a-species). A few squirrel frames may still be missed and treated as **No bird**. Find these bursts with **Show → Other animals** in the [Gallery](gallery.md#filters).
 
 ### Can I delete a photo or burst myself?
 
@@ -68,9 +68,9 @@ Local AI sends new bursts to a separate Raspberry Pi 4 running YOLO bird detecti
 
 The event is marked as a **Classification error**. CatCam does not silently fall back to Google Vision, so it does not spend requests without your knowledge. Fix the Pi 4 service and the next burst will use it.
 
-### Why does Discord only send birds?
+### Why does Discord only send birds and animals?
 
-Bird-only alerts keep the channel useful and avoid notifications for every leaf that moves. Non-bird bursts are never sent. Both the CatCam setting and the Pi-side setting must be enabled, and a webhook must be configured.
+Alerts for confirmed detections keep the channel useful and avoid notifications for every leaf that moves. Bursts with a bird, or with a likely animal such as a squirrel, are sent; empty (**No bird**) bursts never are. Animal alerts say that no bird was found and give the detector's best guess. Both the CatCam setting and the Pi-side setting must be enabled, and a webhook must be configured.
 
 ### Can I use CatCam when I am away from home?
 

@@ -97,6 +97,16 @@ class GalleryTests(unittest.TestCase):
         self.assertNotIn('08-00-00', [e['event'] for e in catcam_gallery.gallery(mode='no_bird')['events']])
         self.assertIn('08-00-00', [e['event'] for e in catcam_gallery.gallery(mode='all')['events']])
 
+    def test_animal_burst_reports_its_confirmed_species(self):
+        folder = self.folder('08-00-00', classification='animal')
+        with closing(sqlite3.connect(self.db)) as conn, conn:
+            conn.execute('ALTER TABLE events ADD COLUMN confirmed_species TEXT')
+            conn.execute("UPDATE events SET confirmed_species='Fox squirrel', species_status='confirmed' WHERE folder=?",
+                         (str(folder),))
+        event = catcam_gallery.gallery(mode='animal')['events'][0]
+        self.assertEqual((event['classification'], event['confirmed_species'], event['species_status']),
+                         ('animal', 'Fox squirrel', 'confirmed'))
+
     def test_review_lists_only_unconfirmed_birds(self):
         done = self.folder('06-00-00', classification='bird')
         self.folder('07-00-00', classification='bird')

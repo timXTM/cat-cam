@@ -932,7 +932,8 @@ def send_discord_notification(
     bird_labels=None,
     detection_engine='google_vision',
     ai_species=None,
-    ai_common_name=None
+    ai_common_name=None,
+    kind='bird'
 ):
     """
     Send ONE Discord webhook message containing all six
@@ -976,15 +977,27 @@ def send_discord_notification(
         if detection_engine == "local_ai"
         else "Google Vision labels"
     )
-    message = (
-        f"CatCam bird detected\n"
-        f"{timestamp_text}\n"
-        f"ROI motion: {motion_percent:.1f}%\n"
-        f"Bird detected in photo {first_bird_photo or '?'}\n"
-        f"{labels_source}: {labels_text}\n"
-        f"All {len(photos)} burst photos attached (only checked photos are classified).\n"
-        f"Folder: {event_dir}"
-    )
+    if kind == 'animal':
+        guess = ", ".join(str(label) for label in (bird_labels or [])[:3]) or "unknown"
+        message = (
+            f"CatCam other animal detected (no bird; possibly a squirrel)\n"
+            f"{timestamp_text}\n"
+            f"ROI motion: {motion_percent:.1f}%\n"
+            f"Best guess in photo {first_bird_photo or '?'}: {guess}\n"
+            f"The detector cannot name the animal, so the guess may be wrong.\n"
+            f"All {len(photos)} burst photos attached.\n"
+            f"Folder: {event_dir}"
+        )
+    else:
+        message = (
+            f"CatCam bird detected\n"
+            f"{timestamp_text}\n"
+            f"ROI motion: {motion_percent:.1f}%\n"
+            f"Bird detected in photo {first_bird_photo or '?'}\n"
+            f"{labels_source}: {labels_text}\n"
+            f"All {len(photos)} burst photos attached (only checked photos are classified).\n"
+            f"Folder: {event_dir}"
+        )
 
     open_files = []
 
@@ -1212,6 +1225,8 @@ def bird_detection_worker():
                     FROM events
                     WHERE (classification='pending' AND photo_count > 0)
                        OR (classification='bird' AND discord_status='pending')
+                       OR (classification='animal' AND discord_status='pending'
+                           AND first_bird_photo IS NOT NULL)
                     ORDER BY id LIMIT 1
                 """).fetchone()
             if row is None:
@@ -1241,7 +1256,7 @@ def bird_detection_worker():
                             preview_crop=PREVIEW_CROP)
                         outcome = result['classification']
                         photo_name = result.get('photo')
-                        first_bird_photo = int(Path(photo_name).stem) if photo_name and outcome == 'bird' else None
+                        first_bird_photo = int(Path(photo_name).stem) if photo_name else None
                         animal_label = result.get('animal_label') if outcome == 'animal' else None
                         species = result.get('species') if outcome == 'bird' else None
                         species_score = result.get('species_score') if outcome == 'bird' else None
@@ -1281,9 +1296,13 @@ def bird_detection_worker():
                             event_id, classification=outcome,
                             bird_photo_count=1 if outcome == 'bird' else 0,
                             first_bird_photo=first_bird_photo,
-                            bird_labels_json=json.dumps([species] if species else []),
+                            bird_labels_json=json.dumps(
+                                [species] if species else ([animal_label] if animal_label else [])),
                             ai_species=species, ai_species_score=species_score,
                             species_status='unreviewed', error=None)
+                        if outcome == 'animal':
+                            # Unlike an empty burst, an animal burst is announced.
+                            catcam_stats.update_event(event_id, discord_status='pending')
                         print(f'Event {event_id}: Local AI {outcome} ({result.get("photos_checked")} photos)', flush=True)
                     except Exception as exc:
                         catcam_stats.update_event(event_id, classification='error', error=str(exc))
@@ -1343,9 +1362,9 @@ def bird_detection_worker():
                 else:
                     catcam_stats.update_event(event_id, classification='error', error='Unknown detection engine')
                     continue
-                if outcome in ('no_bird', 'animal'):
+                if outcome == 'no_bird':
                     catcam_stats.update_event(event_id, discord_status='not_needed')
-                    print(f'Event {event_id}: Discord skipped ({"other animal" if outcome == "animal" else "no birds"})', flush=True)
+                    print(f'Event {event_id}: Discord skipped (no birds)', flush=True)
                     continue
 
             # A bird-positive burst is preserved in full; send all six original photos.
@@ -1386,7 +1405,8 @@ def bird_detection_worker():
                 bird_labels=detection['bird_labels'],
                 detection_engine=detection['detection_engine'],
                 ai_species=detection.get('ai_species'),
-                ai_common_name=detection.get('ai_common_name')
+                ai_common_name=detection.get('ai_common_name'),
+                kind='animal' if detection['classification'] == 'animal' else 'bird'
             )
             if success:
                 catcam_stats.update_event(

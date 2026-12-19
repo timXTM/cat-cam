@@ -307,18 +307,23 @@ def get_species_options():
     for (name,) in rows:
         species[name.casefold()] = name
 
+    from catcam_species_names import animal_names
+    for name in animal_names():
+        species[name.casefold()] = name
+
     return sorted(species.values(), key=str.casefold)
 
 
 
 def get_species_display_options():
     """Return species identifiers and formatted labels for dropdowns."""
-    from catcam_species_names import format_species_name
+    from catcam_species_names import format_species_name, is_animal_species
 
     return [
         {
             "value": name,
-            "label": format_species_name(name)
+            "label": format_species_name(name),
+            "group": "animal" if is_animal_species(name) else "bird"
         }
         for name in get_species_options()
     ]
@@ -406,7 +411,10 @@ def set_confirmed_species(folder, species):
         if species is not None:
             if not previous_species:
                 original = classification
-            effective = 'bird'
+            # A squirrel or other animal is not a bird: it must not count in
+            # Bird Activity, and stays protected from cleanup by the species.
+            from catcam_species_names import is_animal_species
+            effective = 'animal' if is_animal_species(species) else 'bird'
             status = 'confirmed'
         else:
             effective = original if original is not None else classification

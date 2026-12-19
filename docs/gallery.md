@@ -59,7 +59,9 @@ Each burst card has its own species controls, so you do not need to open the bur
 
 The card updates in place. Under **Needs review**, a burst you just confirmed stays on screen so you can correct it, and drops off the next time the list is loaded.
 
-Confirming a burst marked **No bird detected** or **Other animal** records it as a bird and protects it from cleanup.
+Confirming a bird species on a burst marked **No bird detected** or **Other animal** records it as a bird and protects it from cleanup.
+
+**Squirrels:** choose a species from **Other animals (squirrels)**, such as **Eastern Gray Squirrel (Sciurus carolinensis)**, **Fox Squirrel**, **American Red Squirrel**, **Southern Flying Squirrel**, or **Eastern Chipmunk**. The burst is then marked **Other animal** with that species, not as a bird, so it does not appear in Bird Activity. This also fixes a squirrel that the detector mistook for a bird. **Remove confirmation** restores the detector's original result.
 
 ## Open a burst
 
@@ -71,7 +73,7 @@ The detail page shows:
 
 - The **burst summary** — bird result, engine, and species status.
 - All available photos in a grid, each with a short detection description.
-- The **Manually confirm bird species** panel.
+- The **Manually confirm species** panel.
 - Links back to the Gallery and Dashboard.
 
 ### View a photo full size
@@ -90,7 +92,7 @@ The viewer also shows the detection metadata for the selected photo, including a
 AI species predictions are **estimates**, not confirmed identifications. Confirming a species improves your records and protects the burst from automatic cleanup.
 
 1. Open the burst.
-2. In **Manually confirm bird species**, choose the correct species from the list.
+2. In **Manually confirm species (bird or squirrel)**, choose the correct species from the list. It has two groups: **Birds** and **Other animals (squirrels)**.
 3. Press **Confirm species**.
 4. The page shows **✓ Species confirmed: …** and the burst summary updates.
 
@@ -108,14 +110,14 @@ If you confirmed the wrong bird, press **Remove confirmation**. The AI estimate 
 4. Select the new species and press **Confirm species**.
 
 !!! info "What confirmation changes"
-    A manually confirmed bird is treated as a bird event and is **not eligible for automatic non-bird cleanup**. Confirmation does not create new photos or call Google Vision.
+    A manually confirmed bird is treated as a bird event, and a confirmed squirrel as an **Other animal** event. Neither is **eligible for automatic non-bird cleanup**. Confirmation does not create new photos or call Google Vision.
 
 ## What the result labels mean
 
 | Label | Meaning |
 | --- | --- |
 | **Bird** | At least one photo was classified as containing a bird. |
-| **Other animal** | No bird was found, but a likely animal (for example a squirrel) was. All six photos are kept and no Discord alert is sent. The photo with the best guess is marked, for example `Possible animal: bear`. CatCam does not know which animal it is, so the guess may be wrong. |
+| **Other animal** | No bird was found, but a likely animal (for example a squirrel) was. All six photos are kept and a Discord alert is sent. The photo with the best guess is marked, for example `Possible animal: bear`. CatCam does not know which animal it is, so the guess may be wrong. |
 | **No bird detected** | All checked photos were classified as non-bird and non-animal. |
 | **Pending classification** | The burst is saved but detection has not finished. |
 | **Classification error** | The detection service could not complete. The event is kept and is not silently retried with another engine. It is listed under **All bursts** and **No birds**. |

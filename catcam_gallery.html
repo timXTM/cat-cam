@@ -50,7 +50,10 @@ async function loadSpecies(){
 }
 function fillSpecies(select,chosen){
   select.replaceChildren(new Option('Choose species…',''));
-  for(const item of speciesOptions)select.add(new Option(item.label,item.value));
+  const birds=document.createElement('optgroup');birds.label='Birds';
+  const animals=document.createElement('optgroup');animals.label='Other animals (squirrels)';
+  for(const item of speciesOptions)(item.group==='animal'?animals:birds).append(new Option(item.label,item.value));
+  select.append(birds,animals);
   select.add(new Option('＋ Add new species…','__add__'));
   const match=speciesOptions.find(item=>item.value.toLowerCase()===String(chosen||'').toLowerCase());
   select.value=match?match.value:'';

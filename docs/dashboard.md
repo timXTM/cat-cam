@@ -20,7 +20,7 @@ The three cards at the top summarize the whole history:
 
 - **Total captures** — every burst, whether or not it contained a bird.
 - **Bird events** — bursts classified as bird-positive.
-- **Discord alerts** — bird bursts sent to Discord.
+- **Discord alerts** — bird and other-animal bursts sent to Discord.
 
 The **Recent activity** card shows the time it was last refreshed. Statistics refresh when the page loads.
 
@@ -139,7 +139,7 @@ The strip at the bottom shows thumbnails of recent bursts.
 
 - **All** — every recent burst.
 - **Bird events** — only bird-positive bursts.
-- **Other animal** — bursts with no bird but another animal, such as a squirrel. These photos are kept.
+- **Other animal** — bursts with no bird but another animal, such as a squirrel. These photos are kept. A card shows the species once you confirm it.
 - **No bird** — only bursts without a bird or animal.
 
 Select a thumbnail to open the burst in the [Gallery detail view](gallery.md#open-a-burst). Use **View gallery →** for the full Gallery with date and bird-type filters.

@@ -130,6 +130,33 @@ class CleanupOverrideTests(unittest.TestCase):
 
         self.assertEqual(deleted, 1)
 
+    def test_confirming_a_squirrel_marks_animal_and_is_reversible(self):
+        event_id, folder, photos = self.make_event("11-45-00")
+
+        self.assertIn("Eastern gray squirrel", catcam_stats.get_species_options())
+        labels = {o["value"]: o for o in catcam_stats.get_species_display_options()}
+        self.assertEqual(labels["Eastern gray squirrel"]["label"],
+                         "Eastern Gray Squirrel (Sciurus carolinensis)")
+        self.assertEqual(labels["Eastern gray squirrel"]["group"], "animal")
+        self.assertEqual(labels["Northern cardinal"]["group"], "bird")
+
+        result = catcam_stats.set_confirmed_species(folder, "Eastern gray squirrel")
+        self.assertEqual(result["classification"], "animal")
+        self.assertEqual(result["original_ai_classification"], "no_bird")
+        self.assertEqual(catcam_cleanup.cleanup_once(), 0)
+        self.assertTrue(all(photo.exists() for photo in photos))
+
+        cleared = catcam_stats.set_confirmed_species(folder, None)
+        self.assertEqual(cleared["classification"], "no_bird")
+
+    def test_a_bird_labelled_burst_can_be_corrected_to_a_squirrel(self):
+        event_id, folder, photos = self.make_event("11-50-00", classification="bird")
+
+        result = catcam_stats.set_confirmed_species(folder, "Fox squirrel")
+
+        self.assertEqual(result["classification"], "animal")
+        self.assertEqual(result["original_ai_classification"], "bird")
+
     def test_animal_burst_is_never_deleted(self):
         event_id, folder, photos = self.make_event("11-30-00", classification="animal")
 

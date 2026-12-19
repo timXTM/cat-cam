@@ -39,7 +39,7 @@ CATCAM_URL=http://127.0.0.1:18080 .venv-docs/bin/python scripts/capture_docs_scr
 - Photo-by-photo detection records, including checked photographs, first bird-positive photograph, species estimates, and confidence scores.
 - Species shown as common name followed by scientific name, including AIY estimates, bird type lists, and Discord alerts.
 - Bird-positive bursts retained and optionally delivered to Discord with all six photographs.
-- Squirrels and other non-bird animals: a burst with no bird but an animal-like detection is kept as `animal` (shown as **Other animal**) and is never auto-deleted.
+- Squirrels and other non-bird animals: a burst with no bird but an animal-like detection is kept as `animal` (shown as **Other animal**), announced on Discord, and never auto-deleted. A person can confirm the species (for example *Eastern Gray Squirrel (Sciurus carolinensis)*).
 - Conservative cleanup of fully classified non-bird bursts after the configured retention period.
 - Dashboard, Settings, paginated Gallery, burst details, and Bird Activity analytics.
 - In-app **Help** link and `/help` redirect to the published MkDocs user guide, plus a screenshot refresh script for the docs.
@@ -158,7 +158,7 @@ Advanced settings cover motion enablement, pixel difference, sampling/cooldown/b
 3. The detection worker uses the engine recorded for the event:
    - **Google Vision:** starts with the configured image number, wraps around the burst, and stops on the first bird-positive label result. Successful photo-level results are recorded. The hard-coded budget is **900 requests per calendar month** (`MONTHLY_API_LIMIT` in `catcam_stats.py`).
    - **Local AI:** calls the authenticated Pi 4 endpoint with the synchronized burst path. The Pi 4 searches everything visible in the live preview; the ROI only controls motion triggering. See [Preview view and saved photos](#preview-view-and-saved-photos). A bird result may include the detected photo, AIY species estimate, and confidence. If no bird is found but an animal candidate is, the result is `animal` (see [Other animals](#other-animals-squirrels)). Errors are **not** silently retried through Google Vision.
-4. Bird-positive bursts are preserved and optionally sent to Discord as all six originals. `animal` and `no_bird` bursts do not generate Discord notifications.
+4. Bird-positive bursts are preserved and optionally sent to Discord as all six originals. `animal` bursts are also sent, with a message that says no bird was found and gives the best guess. `no_bird` bursts are never sent.
 5. A cleanup worker periodically deletes eligible fully classified non-bird bursts after the retention interval (default 24 hours; default check interval 15 minutes).
 6. A camera watchdog checks the last successful frame or still-capture timestamp. If the camera loop produces no frame for 180 seconds, CatCam exits with a failure so systemd's `Restart=on-failure` starts it again. This recovers from libcamera pipeline timeouts that would otherwise leave the process alive but the motion loop blocked forever. The dashboard uses `camera_live` and `camera_busy` from `GET /api/status` to show a stalled-camera message rather than a frozen ROI percentage.
 
@@ -177,7 +177,7 @@ The Local AI model is COCO YOLOv4-tiny, which has no squirrel class; squirrels a
 - Otherwise, the strongest **animal candidate** across all six photos decides: `cat`, `dog`, `bear` or `teddy bear` at 0.30 or higher, or a `bird` hit between 0.20 and the bird threshold. The result is `classification: "animal"` with `photo`, `animal_label` (`"weak bird"` for the last case) and `animal_confidence`. The constants are `ANIMAL_CLASSES`, `ANIMAL_CONFIDENCE`, `WEAK_BIRD_CONFIDENCE` and `DETECT_FLOOR` in `pi-four/detect_and_identify.py`.
 - Anything else is `no_bird`.
 
-On the camera, an `animal` event is stored with `classification='animal'`, `bird_photo_count=0` and `discord_status='not_needed'`. The best guess is saved as a `Possible animal: <label>` label on that photo's detection record. A person can still confirm the burst as a bird, which records `animal` as the original AI result. This is a heuristic that keeps likely animals for review; it does not name the animal, and it can still miss some frames.
+On the camera, an `animal` event is stored with `classification='animal'`, `bird_photo_count=0`, `first_bird_photo` set to the photo with the best guess, and `bird_labels_json=[<label>]`. `discord_status` starts as `pending`, so the detection worker sends the normal six-photo Discord message with `kind='animal'` (and retries it like a bird alert). The best guess is also saved as a `Possible animal: <label>` label on that photo's detection record. A person can confirm the burst in the Gallery or on the burst page. Birds are listed under **Birds** and squirrels under **Other animals (squirrels)** in the species picker; the animal catalog (`ANIMAL_SPECIES` in `catcam_species_names.py`) is Eastern gray squirrel, Fox squirrel, American red squirrel, Southern flying squirrel and Eastern chipmunk, each shown as *Common name (Scientific name)*. Confirming an animal species sets `classification='animal'` (from `bird`, `no_bird` or `animal`), so the burst stays out of Bird Activity, and the species protects it from cleanup. Removing the confirmation restores the original AI classification. Confirming a bird species still sets `bird`. This is a heuristic that keeps likely animals for review; it does not name the animal, and it can still miss some frames.
 
 The Discord file toggle is enabled with `touch /home/pi/.catcam-discord` and disabled with `rm -f /home/pi/.catcam-discord`; the advanced Discord setting and configured webhook must also permit delivery.
 
@@ -218,7 +218,7 @@ Confirmations are saved per burst, not per photograph. They can be changed or cl
 
 CatCam stores `confirmed_species` and `species_status` separately from the original AI estimate. A confirmed species takes precedence in Gallery and Bird Activity displays, while the original estimate remains available for comparison.
 
-Only bird-positive events can receive manual confirmations. Unknown species must first be added to the catalog. Invalid species names, including names containing control characters, are rejected.
+Any saved burst can receive a manual confirmation: a bird species marks it `bird`, and a squirrel or other animal species marks it `animal`. Unknown species must first be added to the catalog. Invalid species names, including names containing control characters, are rejected.
 
 Saving or clearing a confirmation does not rerun detection, modify photographs, or consume Google Vision requests.
 
@@ -275,12 +275,12 @@ Species confirmation request body:
 {"date":"2026-10-21","event":"18-59-45","species":"Northern Cardinal"}
 ```
 
-Send JSON to `POST /api/species-confirmation`. Set `"species": null` to clear a confirmation. The capture must exist and its event must be classified as `bird`.
+Send JSON to `POST /api/species-confirmation`. Set `"species": null` to clear a confirmation. The capture must exist. A bird species sets the event to `bird`; one of the animal species sets it to `animal`. Both record the previous classification as `original_ai_classification`, and clearing the confirmation restores it.
 
 
 ### Species catalog API
 
-`GET /api/species-options` returns the available species for the searchable confirmation dropdown.
+`GET /api/species-options` returns the available species for the confirmation dropdown. Each entry in `species_options` has `value`, `label` (*Common name (Scientific name)*) and `group` (`bird` or `animal`).
 
 `POST /api/species-add` accepts a JSON object containing a species name.
 
@@ -314,9 +314,9 @@ The current automated suites contain 40 tests:
 
 - 9 Bird Activity tests covering analytics, species estimates, confirmations, and identification-status filtering.
 - 11 species tests covering the persistent catalog, duplicates, validation, confirmations, and clearing confirmations.
-- 10 Gallery tests covering filtering, review, cursors, caching, and pagination.
+- 12 Gallery tests covering filtering (including `animal`), review, cursors, caching, and pagination.
 - 4 species name tests covering common-name lookup and display.
-- 4 cleanup tests covering protection of manually confirmed captures and `animal` bursts.
+- 6 cleanup tests covering protection of manually confirmed captures, squirrel confirmation and its reversal, and `animal` bursts.
 - 3 detector geometry tests covering rotation, the preview area, and input validation.
 
 The species tests use temporary SQLite databases rather than the production database.

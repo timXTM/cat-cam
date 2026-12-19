@@ -132,9 +132,9 @@ If no bird is found but something that looks like an animal is, such as a squirr
 | Setting | Default | What it does |
 | --- | --- | --- |
 | **First photo checked by Google Vision** | Photo 1 | Checks that photo first, then wraps through the other five and stops at the first bird. |
-| **Enable Discord notifications** | On | Sends bird-positive bursts to Discord. Also requires the Pi-side Discord toggle and a configured webhook. |
+| **Enable Discord notifications** | On | Sends bird-positive and **Other animal** bursts to Discord. Also requires the Pi-side Discord toggle and a configured webhook. |
 
-Discord alerts are **bird-only**. Non-bird and **Other animal** bursts are never sent. The webhook credential is stored on the Pi and is not shown in the web interface.
+Discord alerts are sent for **birds** and for **Other animal** bursts (for example a squirrel). Animal alerts say that no bird was found. **No bird** bursts are never sent. The webhook credential is stored on the Pi and is not shown in the web interface.
 
 ## Storage & cleanup
 
@@ -182,7 +182,7 @@ Some values are intentionally fixed:
 - **Six photos per burst.**
 - **The 900-request monthly Google Vision budget.**
 - **Bird classification rules.**
-- **Bird-only Discord delivery.**
+- **Discord delivery only for birds and likely animals (never empty bursts).**
 
 These protect capture records, cleanup safety, and API costs. The Discord webhook itself is never exposed through the web interface.
 

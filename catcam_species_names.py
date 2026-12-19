@@ -44,6 +44,27 @@ for _scientific, _common in AIY_COMMON_NAMES.items():
     SCIENTIFIC_NAMES.setdefault(_common.casefold(), _scientific)
 
 
+# Non-bird animals a person can pick when reviewing an "Other animal" burst.
+# Stored by common name like the birds; shown as Common name (Scientific name).
+ANIMAL_SPECIES = {
+    "eastern gray squirrel": "Sciurus carolinensis",
+    "fox squirrel": "Sciurus niger",
+    "american red squirrel": "Tamiasciurus hudsonicus",
+    "southern flying squirrel": "Glaucomys volans",
+    "eastern chipmunk": "Tamias striatus",
+}
+SCIENTIFIC_NAMES.update(ANIMAL_SPECIES)
+
+
+def animal_names():
+    """Animal common names in the same sentence case as the bird catalog."""
+    return sorted(name.capitalize() for name in ANIMAL_SPECIES)
+
+
+def is_animal_species(name):
+    return bool(name) and str(name).strip().casefold() in ANIMAL_SPECIES
+
+
 def title_name(name):
     """Capitalize each word of a common name (hyphenated parts unchanged)."""
     return " ".join(word[:1].upper() + word[1:] for word in name.split())
